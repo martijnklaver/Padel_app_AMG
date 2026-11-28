@@ -1,12 +1,27 @@
 // Extra minigames voor "Wie serveert?".
-import { useState, useEffect, useRef } from 'react'
+import { memo, useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
 import { COLORS, PadelBall, PadelCourt, TouchZones, beep, boom, countdown, pok, formatSec, luckyIndex, luckyOrder, luckyPick, pick, primeAudio, shuffle, sleep, useGameGuard } from './common'
 
 
 // ════════════════════════════════════════════════════════════════════════════
-// 🎯 Bal in het doel — om de beurt het hoofd van de 5e speler (of een padelbal)
-// met een veeg naar de roos schieten. Wie het dichtst bij het midden komt, serveert.
+// 🎯 Bal in het doel — om de beurt een hoofd met een veeg naar de roos schieten.
+// Elke beurt is de bal het hoofd van een andere speler (nooit je eigen), ook
+// dat van wie op de bank zit. Wie het dichtst bij het midden komt, serveert.
+
+// Per schutter een ander hoofd als bal: nooit zichzelf, en zo veel mogelijk
+// steeds een ander (de bankspeler doet ook mee).
+function assignBallHeads(order, extra) {
+  const pool = shuffle([...order, ...(extra ? [extra] : [])])
+  const used = new Set()
+  return order.map((shooter) => {
+    const options = pool.filter((p) => p.id !== shooter.id)
+    const fresh = options.filter((p) => !used.has(p.id))
+    const head = (fresh.length ? fresh : options)[0]
+    used.add(head.id)
+    return head
+  })
+}
 // ════════════════════════════════════════════════════════════════════════════
 const FIELD_H = 430
 const BALL = 44
@@ -15,6 +30,7 @@ const TARGET_Y = 95
 export function TargetGame({ candidates, extra, onResult }) {
   const field = useRef(null)
   const [order] = useState(() => shuffle(candidates))
+  const [heads] = useState(() => assignBallHeads(order, extra))
   const [turnIdx, setTurnIdx] = useState(0)
   const [ball, setBall] = useState(null) // {x, y}
   const [flying, setFlying] = useState(false)
@@ -102,7 +118,7 @@ export function TargetGame({ candidates, extra, onResult }) {
   const landed = async (x, y, stale) => {
     const dist = Math.hypot(x - W() / 2, y - TARGET_Y)
     beep(dist < 25 ? 1320 : 700, 120, 'square', 0.08)
-    const next = [...shots, { player: current, x, y, dist }]
+    const next = [...shots, { player: current, head: heads[turnIdx], x, y, dist }]
     setShots(next)
     await sleep(700)
     if (stale()) return
@@ -122,7 +138,7 @@ export function TargetGame({ candidates, extra, onResult }) {
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       <p className="text-xl font-extrabold h-7 text-center">
-        {winner ? `🎯 ${winner.name}!` : current ? `${current.name}, veeg naar de roos!` : ''}
+        {winner ? `🎯 ${winner.name}!` : current ? `${current.name}, schiet ${heads[turnIdx]?.name} naar de roos!` : ''}
       </p>
       <div
         ref={field}
@@ -161,7 +177,7 @@ export function TargetGame({ candidates, extra, onResult }) {
                 className="rounded-full w-7 h-7 flex items-center justify-center"
                 style={{ boxShadow: `0 0 0 3px ${isWin ? '#EF7D2D' : COLORS[idx % COLORS.length]}` }}
               >
-                {extra ? <PlayerAvatar player={extra} size={28} /> : <span className="text-2xl leading-none">🎾</span>}
+                <PlayerAvatar player={s.head} size={28} />
               </div>
               <span className="text-xs font-bold text-white bg-black/40 px-1 rounded mt-0.5">{s.player.name}</span>
             </div>
@@ -173,13 +189,9 @@ export function TargetGame({ candidates, extra, onResult }) {
             className="absolute rounded-full shadow-xl"
             style={{ left: ball.x - BALL / 2, top: ball.y - BALL / 2, width: BALL, height: BALL, zIndex: 5 }}
           >
-            {extra ? (
-              <div className="rounded-full ring-2 ring-white">
-                <PlayerAvatar player={extra} size={BALL} />
-              </div>
-            ) : (
-              <span className="text-4xl leading-none">🎾</span>
-            )}
+            <div className="rounded-full ring-2 ring-white">
+              <PlayerAvatar player={heads[turnIdx] ?? heads[0]} size={BALL} />
+            </div>
           </div>
         )}
       </div>
@@ -524,7 +536,9 @@ export function MarbleGame({ candidates, onResult }) {
       }
       // wie ligt er voor? (verst langs de baan: eerst rail-niveau, dan positie op de rail)
       const leader = [...bs].sort((a, b) => marbleProgress(b, zig, width) - marbleProgress(a, zig, width))[0]
-      setDoorsOpen(doorState.map((d) => d.open))
+      // alleen opnieuw tekenen als er echt iets verandert
+      const doorsNow = doorState.map((d) => d.open)
+      setDoorsOpen((prev) => (prev.length === doorsNow.length && prev.every((v, k) => v === doorsNow[k]) ? prev : doorsNow))
       setLead(leader.id)
       setBalls(bs.map((b) => ({ ...b })))
       // na de finish nog even doorrollen, daarna stoppen (spaart de batterij)
@@ -610,10 +624,10 @@ export function MarbleGame({ candidates, onResult }) {
           return (
             <div
               key={b.id}
-              className="absolute rounded-full"
+              className="absolute left-0 top-0 rounded-full"
               style={{
-                left: b.x - MB_R,
-                top: b.y - MB_R,
+                transform: `translate3d(${b.x - MB_R}px, ${b.y - MB_R}px, 0)`,
+                willChange: 'transform',
                 width: MB_R * 2,
                 height: MB_R * 2,
                 boxShadow: `0 0 0 3px ${COLORS[idx % COLORS.length]}${isWin || isLead ? ', 0 0 14px 4px rgba(253,224,71,.8)' : ''}`,
@@ -747,52 +761,113 @@ export function BalloonGame({ candidates, onResult }) {
 
 // ════════════════════════════════════════════════════════════════════════════
 // 🧺 Ballen rapen — een ballenmand vol padelballen; vier ballen hebben een naam.
-// Een hand zoekt boven de mand, duikt erin en pakt er één uit.
+// Een hand zweeft boven de mand, twijfelt boven een paar ballen (en duikt soms
+// al half), grijpt dan met open hand de echte bal en trekt hem eruit.
 // ════════════════════════════════════════════════════════════════════════════
+// vier plekken verspreid door de mand (procent van het speelveld)
 const PICK_SLOTS = [
-  { x: 28, y: 63 },
-  { x: 72, y: 63 },
-  { x: 50, y: 74 },
-  { x: 50, y: 52 },
+  { x: 23, y: 66 },
+  { x: 42, y: 58 },
+  { x: 60, y: 71 },
+  { x: 78, y: 60 },
 ]
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+
+// Route van de hand: [x, y, duur in ms vanaf het vorige punt, vorm]
+function handRoute(slots, target) {
+  const route = [[50, 8, 0, 'hover']]
+  // elke keer anders: soms meteen raak, soms één of twee keer twijfelen,
+  // en per twijfel soms een halve duik naar de verkeerde bal
+  const r = Math.random()
+  const nDecoys = r < 0.25 ? 0 : r < 0.65 ? 1 : 2
+  const decoys = shuffle(slots.map((_, i) => i).filter((i) => i !== target)).slice(0, nDecoys)
+  decoys.forEach((d) => {
+    const s = slots[d]
+    route.push([s.x, 22, 520 + Math.random() * 200, 'hover']) // erheen zweven
+    if (Math.random() < 0.5) route.push([s.x, s.y - 24, 330, 'open'], [s.x, 24, 300, 'hover']) // halve duik en terug
+    else route.push([s.x + (Math.random() < 0.5 ? -3 : 3), 20, 380 + Math.random() * 200, 'hover']) // even stilhangen
+  })
+  // zonder twijfel eerst even rustig boven de mand zweven
+  if (!nDecoys) route.push([50 + (Math.random() - 0.5) * 30, 16, 700, 'hover'])
+  const t = slots[target]
+  route.push([t.x, 20, 600, 'hover']) // naar de echte bal
+  route.push([t.x, t.y - 22, 260, 'open']) // open hand, iets boven de bal…
+  route.push([t.x, t.y - 11, 220, 'open']) // …en erop
+  route.push([t.x, t.y - 11, 160, 'grab']) // knijpen
+  route.push([t.x, -30, 950, 'lift']) // omhoog met de bal
+  return route
+}
+
+const FillerBalls = memo(function FillerBalls({ filler }) {
+  return filler.map((f, i) => (
+    <div key={i} className="absolute" style={{ left: `${f.x}%`, top: `${f.y}%`, transform: 'translate(-50%, -50%)', opacity: 0.85 }}>
+      <PadelBall size={f.s} />
+    </div>
+  ))
+})
 
 export function BallPickGame({ candidates, onResult }) {
   const [slots] = useState(() => shuffle(PICK_SLOTS).slice(0, candidates.length))
   const [filler] = useState(() =>
-    Array.from({ length: 16 }, () => ({ x: 18 + Math.random() * 64, y: 50 + Math.random() * 32, s: 26 + Math.random() * 10 }))
+    Array.from({ length: 18 }, () => ({ x: 18 + Math.random() * 64, y: 52 + Math.random() * 30, s: 24 + Math.random() * 10 }))
   )
-  // hand: phase scan → aim → dive → lift
-  const [hand, setHand] = useState({ phase: 'scan', x: 50, y: 12 })
-  const [target, setTarget] = useState(null)
+  const [hand, setHand] = useState({ x: 50, y: 8, form: 'hover', tilt: 0 })
+  const [caught, setCaught] = useState(null)
   const [winner, setWinner] = useState(null)
   const { begin } = useGameGuard()
 
   useEffect(() => {
     const stale = begin()
-    ;(async () => {
-      const ti = luckyIndex(candidates)
-      await sleep(2300) // de hand zoekt heen en weer boven de mand
+    const ti = luckyIndex(candidates)
+    const route = handRoute(slots, ti)
+    // absolute starttijden van elk routepunt
+    const at = []
+    route.reduce((acc, p, i) => { at[i] = acc + p[2]; return at[i] }, 0)
+    const total = at[at.length - 1]
+    let raf
+    let t0 = null
+    let grabbed = false
+    let done = false
+    let lastX = 50
+    const frame = (now) => {
       if (stale()) return
-      const slot = slots[ti]
-      setHand({ phase: 'aim', x: slot.x, y: 12 })
-      await sleep(650)
-      if (stale()) return
-      setHand({ phase: 'dive', x: slot.x, y: slot.y - 13 })
-      await sleep(700)
-      if (stale()) return
-      beep(900, 90, 'square', 0.07)
-      setTarget(ti)
-      setHand({ phase: 'lift', x: slot.x, y: -30 })
-      await sleep(500)
-      if (stale()) return
-      setWinner(candidates[ti])
-      await sleep(900)
-      if (!stale()) onResult(candidates[ti])
-    })()
+      if (t0 === null) t0 = now
+      const t = Math.min(total, now - t0)
+      let i = at.findIndex((v) => v >= t)
+      if (i <= 0) i = 1
+      const [x0, y0] = route[i - 1]
+      const [x1, y1, dur, form] = route[i]
+      const f = dur ? easeInOut(Math.min(1, (t - at[i - 1]) / dur)) : 1
+      // klein beetje zweven/trillen zolang de hand zoekt
+      const wobble = form === 'hover' ? Math.sin(now / 160) * 0.8 : 0
+      const x = x0 + (x1 - x0) * f
+      const y = y0 + (y1 - y0) * f + wobble
+      const tilt = Math.max(-18, Math.min(18, (x - lastX) * 9)) // kantelen in de beweegrichting
+      lastX = x
+      setHand({ x, y, form, tilt })
+      if (!grabbed && (form === 'grab' || form === 'lift')) {
+        grabbed = true
+        setCaught(ti)
+        beep(900, 90, 'square', 0.07)
+        navigator.vibrate?.(30)
+      }
+      if (t >= total && !done) {
+        done = true
+        setWinner(candidates[ti])
+        setTimeout(() => { if (!stale()) onResult(candidates[ti]) }, 900)
+        return
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    const start = setTimeout(() => { if (!stale()) raf = requestAnimationFrame(frame) }, 400)
+    return () => {
+      clearTimeout(start)
+      cancelAnimationFrame(raf)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const moving = hand.phase !== 'scan'
+  const emoji = hand.form === 'hover' ? '🫳' : hand.form === 'open' ? '🖐️' : '✊'
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       <p className="text-xl font-extrabold h-7">{winner ? `🧺 ${winner.name}!` : 'Welke bal wordt er gepakt?'}</p>
@@ -803,39 +878,37 @@ export function BallPickGame({ candidates, onResult }) {
 
         {/* ballenmand: metalen gaas */}
         <div
-          className="absolute left-[12%] right-[12%] top-[42%] bottom-[6%] rounded-b-[36px] rounded-t-lg"
+          className="absolute left-[10%] right-[10%] top-[44%] bottom-[6%] rounded-b-[36px] rounded-t-lg"
           style={{
             border: '4px solid #cbd5e1',
             background:
               'repeating-linear-gradient(90deg, rgba(203,213,225,.55) 0 2px, transparent 2px 22px), repeating-linear-gradient(0deg, rgba(203,213,225,.55) 0 2px, transparent 2px 22px), rgba(15,23,42,.35)',
           }}
         />
-        {/* naamloze ballen in de mand */}
-        {filler.map((f, i) => (
-          <div key={i} className="absolute" style={{ left: `${f.x}%`, top: `${f.y}%`, transform: 'translate(-50%, -50%)', opacity: 0.85 }}>
-            <PadelBall size={f.s} />
-          </div>
-        ))}
+        {/* naamloze ballen in de mand (vaste tekening, niet per frame) */}
+        <FillerBalls filler={filler} />
         {/* de vier ballen met namen */}
         {candidates.map((c, i) => {
           const slot = slots[i]
-          const taken = target === i
+          const taken = caught === i
           const isWin = winner?.id === c.id
+          // de gegrepen bal hangt in de hand en wiebelt een beetje mee
+          const left = taken ? hand.x : slot.x
+          const top = taken ? hand.y + 11 : slot.y
           return (
             <div
               key={c.id}
               className="absolute flex flex-col items-center"
               style={{
-                left: `${slot.x}%`,
-                top: taken ? `${hand.y + 13}%` : `${slot.y}%`,
-                transform: 'translate(-50%, -50%)',
-                transition: taken ? 'top .9s ease-in' : 'none',
+                left: `${left}%`,
+                top: `${top}%`,
+                transform: `translate(-50%, -50%) rotate(${taken ? hand.tilt * 0.6 : 0}deg)`,
                 zIndex: taken ? 6 : 3,
                 opacity: winner && !isWin ? 0.5 : 1,
                 animation: taken ? 'none' : `bob ${1.4 + i * 0.25}s ease-in-out infinite`,
               }}
             >
-              <PadelBall size={50} style={{ filter: isWin ? 'drop-shadow(0 0 10px #EF7D2D)' : 'drop-shadow(0 3px 4px rgba(0,0,0,.45))' }} />
+              <PadelBall size={50} style={{ filter: isWin || taken ? 'drop-shadow(0 0 10px #EF7D2D)' : 'drop-shadow(0 3px 4px rgba(0,0,0,.45))' }} />
               <span
                 className="text-xs font-bold px-1.5 rounded-full text-white -mt-1"
                 style={{ background: isWin ? '#EF7D2D' : COLORS[i % COLORS.length] }}
@@ -845,19 +918,22 @@ export function BallPickGame({ candidates, onResult }) {
             </div>
           )
         })}
+        {/* schaduw van de hand op de ballen */}
+        <div
+          className="absolute rounded-full bg-black/30"
+          style={{ left: `${hand.x}%`, top: '58%', width: 46, height: 14, transform: 'translate(-50%, -50%)', filter: 'blur(3px)', opacity: hand.y > 0 ? 0.3 + (hand.y / 60) * 0.5 : 0, zIndex: 2 }}
+        />
         {/* de hand */}
         <div
           className="absolute text-5xl"
           style={{
             left: `${hand.x}%`,
             top: `${hand.y}%`,
-            transform: 'translate(-50%, -50%)',
+            transform: `translate(-50%, -50%) rotate(${hand.tilt}deg) scale(${hand.form === 'grab' ? 0.88 : 1})`,
             zIndex: 7,
-            transition: moving ? (hand.phase === 'lift' ? 'top .9s ease-in' : 'left .6s ease-in-out, top .65s ease-in') : 'none',
-            animation: moving ? 'none' : 'handscan 1.15s ease-in-out infinite alternate',
           }}
         >
-          {hand.phase === 'lift' ? '✊' : '🫳'}
+          {emoji}
         </div>
       </div>
     </div>
@@ -1498,9 +1574,10 @@ export function BandejaGame({ candidates, onResult }) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// 🥫 Ballen in de koker — iedereen tikt tegelijk ballen in zijn eigen koker.
-// Elke koker knalt op een geheim moment (de dop vliegt eraf). Na 6 seconden
-// wint de volste koker die nog dicht is. Gaat hij trillen? Dan zit je dicht bij de knal…
+// 🥫 Ballen in de koker — ieders koker zit vol ballen. Iedereen pompt tegelijk
+// druk in zijn eigen koker door te tikken (drukmeter ernaast). Op een geheim
+// moment knalt de dop eraf en vliegen de ballen eruit. Na 6 seconden wint de
+// koker met de meeste druk die nog heel is. Gaat hij trillen? Dan zit je dicht bij de knal…
 // ════════════════════════════════════════════════════════════════════════════
 const PUMP_MS = 6000
 const TUBE_BALLS = 5 // zoveel ballen passen er in een volle koker
@@ -1508,7 +1585,7 @@ const TUBE_BALLS = 5 // zoveel ballen passen er in een volle koker
 export function PumpGame({ candidates, onResult }) {
   const [label, setLabel] = useState('')
   const [running, setRunning] = useState(false)
-  const [size, setSize] = useState({}) // id -> 0..100
+  const [size, setSize] = useState({}) // id -> 0..100: opgebouwde druk
   const [popped, setPopped] = useState({}) // id -> true
   const [left, setLeft] = useState(PUMP_MS)
   const [winner, setWinner] = useState(null)
@@ -1537,7 +1614,8 @@ export function PumpGame({ candidates, onResult }) {
         const start = performance.now()
         const tick = () => {
           const l = PUMP_MS - (performance.now() - start)
-          setLeft(Math.max(0, l))
+          // alleen verversen als het getoonde getal (tienden) verandert
+          setLeft((prev) => (Math.ceil(prev / 100) === Math.ceil(Math.max(0, l) / 100) ? prev : Math.max(0, l)))
           if (l > 0 && !stale()) raf = requestAnimationFrame(tick)
         }
         raf = requestAnimationFrame(tick)
@@ -1552,9 +1630,9 @@ export function PumpGame({ candidates, onResult }) {
           const best = Math.max(...alive.map((c) => sizeRef.current[c.id] || 0))
           const w = pick(alive.filter((c) => (sizeRef.current[c.id] || 0) === best))
           setWinner(w)
-          setLabel(`🥫 ${w.name} heeft de volste koker!`)
+          setLabel(`🥫 ${w.name} heeft de meeste druk!`)
           await sleep(900)
-          if (!stale()) onResult(w, 'Volste koker zonder dat de dop eraf vloog!')
+          if (!stale()) onResult(w, 'Meeste druk op de koker zonder dat de dop eraf vloog!')
           return
         }
         // iedereen geknald: nog een keer
@@ -1569,7 +1647,8 @@ export function PumpGame({ candidates, onResult }) {
 
   const pump = (p) => {
     if (!runningRef.current || poppedRef.current[p.id]) return
-    const next = Math.min(100, (sizeRef.current[p.id] || 0) + 3 + Math.random() * 2.5)
+    const prev = sizeRef.current[p.id] || 0
+    const next = Math.min(100, prev + 3 + Math.random() * 2.5)
     if (next >= limitRef.current[p.id]) {
       poppedRef.current = { ...poppedRef.current, [p.id]: true }
       setPopped(poppedRef.current)
@@ -1585,7 +1664,7 @@ export function PumpGame({ candidates, onResult }) {
   return (
     <div className="flex flex-col items-center gap-4 w-full">
       <p className="text-2xl font-extrabold h-9 text-center">
-        {running ? `Vullen! ${formatSec(left, 1)}` : label}
+        {running ? `Oppompen! ${formatSec(left, 1)}` : label}
       </p>
       <TouchZones
         candidates={candidates}
@@ -1600,10 +1679,8 @@ export function PumpGame({ candidates, onResult }) {
           const isPopped = popped[p.id]
           // dicht bij de knalgrens: de koker gaat trillen
           const nervous = running && !isPopped && s > limitRef.current[p.id] - 12
-          // vulling: 0..100 → 0..5 ballen; de bovenste bal schuift er geleidelijk in
-          const fill = (s / 100) * TUBE_BALLS
-          const whole = Math.floor(fill)
-          const part = fill - whole
+          // drukmeter: groen → oranje → rood naarmate er meer druk op staat
+          const gauge = s < 45 ? '#22c55e' : s < 75 ? '#f59e0b' : '#ef4444'
           return (
             <div className="flex flex-col items-center justify-end h-full w-full pb-2 pointer-events-none">
               <div className="flex-1 flex items-end justify-center">
@@ -1629,17 +1706,16 @@ export function PumpGame({ candidates, onResult }) {
                     }}
                   >
                     {!isPopped &&
-                      Array.from({ length: Math.min(TUBE_BALLS, whole + (part > 0 ? 1 : 0)) }).map((_, k) => (
-                        <PadelBall
-                          key={k}
-                          size={23}
-                          style={{
-                            marginBottom: 1,
-                            transform: k === whole ? `translateY(${(1 - part) * -24}px)` : 'none',
-                            opacity: k === whole ? 0.5 + part / 2 : 1,
-                          }}
-                        />
+                      Array.from({ length: TUBE_BALLS }).map((_, k) => (
+                        <PadelBall key={k} size={23} style={{ marginBottom: 1 }} />
                       ))}
+                  </div>
+                  {/* drukmeter naast de koker */}
+                  <div className="absolute -right-4 bottom-0 w-2 rounded-full bg-white/15 overflow-hidden" style={{ height: TUBE_BALLS * 24 + 6 }}>
+                    <div
+                      className="absolute inset-x-0 bottom-0 rounded-full"
+                      style={{ height: `${isPopped ? 0 : s}%`, background: gauge, transition: 'height .08s, background .2s' }}
+                    />
                   </div>
                   {isPopped && (
                     <>
@@ -1819,9 +1895,9 @@ export function WallBallGame({ candidates, onResult }) {
             <>
               <div
                 className="absolute rounded-full bg-black/45"
-                style={{ left: ball.x - 11, top: ball.y + 6, width: 22, height: 8, filter: 'blur(1.5px)', zIndex: 5 }}
+                style={{ left: 0, top: 0, transform: `translate3d(${ball.x - 11}px, ${ball.y + 6}px, 0)`, width: 22, height: 8, filter: 'blur(1.5px)', zIndex: 5 }}
               />
-              <div className="absolute" style={{ left: ball.x - WB_R, top: ball.y - WB_R - ball.h, zIndex: 6 }}>
+              <div className="absolute left-0 top-0" style={{ transform: `translate3d(${ball.x - WB_R}px, ${ball.y - WB_R - ball.h}px, 0)`, willChange: 'transform', zIndex: 6 }}>
                 <PadelBall size={WB_R * 2 + ball.h * 0.25} />
               </div>
             </>

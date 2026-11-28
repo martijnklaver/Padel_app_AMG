@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 
 // Gedeelde bouwstenen voor de "Wie serveert?"-minigames.
 // Serveren is een beloning: in elke game wint de beste (of de gelukkigste).
@@ -383,7 +383,7 @@ export function pok(delay = 0) {
 }
 
 // Getekende padelbal: geel vilt met de witte naad
-export function PadelBall({ size = 24, style, className = '' }) {
+export const PadelBall = memo(function PadelBall({ size = 24, style, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" style={style} className={className}>
       <defs>
@@ -398,7 +398,7 @@ export function PadelBall({ size = 24, style, className = '' }) {
       <path d="M 34 8 Q 23 20 34 32" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   )
-}
+})
 
 // Regen van padelballen bij de uitslag
 export function BallConfetti({ count = 26 }) {
@@ -406,7 +406,8 @@ export function BallConfetti({ count = 26 }) {
     Array.from({ length: count }, () => ({
       x: Math.random() * 100,
       size: 16 + Math.random() * 18,
-      dur: 1.8 + Math.random() * 1.6,
+      dur: 2.6 + Math.random() * 1.2,
+      b1: 14 + Math.random() * 14, // eerste stuiter (vh)
       delay: Math.random() * 0.9,
       spin: (Math.random() < 0.5 ? -1 : 1) * (240 + Math.random() * 360),
       drift: (Math.random() - 0.5) * 80,
@@ -422,7 +423,9 @@ export function BallConfetti({ count = 26 }) {
             left: `${b.x}%`,
             '--drift': `${b.drift}px`,
             '--spin': `${b.spin}deg`,
-            animation: `ballfall ${b.dur}s ${b.delay}s cubic-bezier(.35,.1,.7,1) both`,
+            '--b1': `${b.b1}vh`,
+            '--b2': `${b.b1 * 0.35}vh`,
+            animation: `ballfall ${b.dur}s ${b.delay}s both`,
           }}
         >
           <PadelBall size={b.size} />
@@ -440,7 +443,7 @@ export function Led({ children, className = '', as: Tag = 'span' }) {
 // Padelbaan van bovenaf (subtiel): donkerblauw, zachte lijnen, glazen
 // achterwanden, gaas aan de zijkanten en een net in het midden.
 // Wordt gebruikt als achtergrond van de minigames én als speelveld.
-export function PadelCourt({ className = '', style, children }) {
+export const PadelCourt = memo(function PadelCourt({ className = '', style, children }) {
   return (
     <div className={`overflow-hidden rounded-3xl ${className}`} style={style}>
       <div className="absolute inset-0 rounded-3xl" style={{ background: 'rgba(186,230,253,.18)' }} />
@@ -482,4 +485,4 @@ export function PadelCourt({ className = '', style, children }) {
       {children}
     </div>
   )
-}
+})

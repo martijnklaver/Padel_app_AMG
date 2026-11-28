@@ -138,7 +138,7 @@ export function StopwatchGame({ candidates, onResult }) {
     setRunning(true)
     const tick = () => {
       const t = performance.now() - startAt.current
-      setNow(t)
+      if (t < VISIBLE_MS + 50) setNow(t) // daarna staat er '?,??': niets te verversen
       if (t > MAX_MS) return finish()
       raf.current = requestAnimationFrame(tick)
     }
@@ -212,7 +212,7 @@ export function TapSprintGame({ candidates, onResult }) {
       const start = performance.now()
       const tick = () => {
         const l = SPRINT_MS - (performance.now() - start)
-        setLeft(Math.max(0, l))
+        setLeft((prev) => (Math.ceil(prev / 100) === Math.ceil(Math.max(0, l) / 100) ? prev : Math.max(0, l)))
         if (l > 0) raf = requestAnimationFrame(tick)
       }
       raf = requestAnimationFrame(tick)

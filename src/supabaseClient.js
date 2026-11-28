@@ -41,14 +41,40 @@ export function subscribeToSessions(callback) {
   return () => supabase.removeChannel(channel)
 }
 
+// Profielfoto verkleinen vóór het uploaden: een telefoonfoto (12 MP, ~4 MB)
+// wordt max 640 px aan de langste kant (~50 KB). Dat scheelt laden én maakt
+// de minigames (die veel avatars tegelijk tonen) een stuk soepeler.
+const AVATAR_MAX = 640
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file)
+    const scale = Math.min(1, AVATAR_MAX / Math.max(bmp.width, bmp.height))
+    const w = Math.round(bmp.width * scale)
+    const h = Math.round(bmp.height * scale)
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bmp, 0, 0, w, h)
+    bmp.close?.()
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
+    return blob ? { body: await blob.arrayBuffer(), type: 'image/jpeg' } : null
+  } catch {
+    return null // bv. een formaat dat de browser niet kan lezen: origineel uploaden
+  }
+}
+
 export async function uploadPlayerAvatar(playerId, file) {
   const path = `${playerId}.jpg`
 
-  const arrayBuffer = await file.arrayBuffer()
+  const small = await shrinkImage(file)
+  const body = small?.body ?? (await file.arrayBuffer())
+  const contentType = small?.type ?? file.type
 
   const { error: uploadErr } = await supabase.storage
     .from('avatars')
-    .upload(path, arrayBuffer, { upsert: true, contentType: file.type, cacheControl: '31536000' })
+    .upload(path, body, { upsert: true, contentType, cacheControl: '31536000' })
 
   if (uploadErr) {
     return { error: uploadErr.message || 'Upload mislukt', url: null }

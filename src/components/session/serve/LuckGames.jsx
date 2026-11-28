@@ -359,10 +359,16 @@ function PlayingCard({ card, size = 'md', highlight, dim }) {
 // Het kaartspel wordt kaart voor kaart omgeflapt: van de stapel (dicht) naar
 // de aflegstapel (open). Eerst razendsnel, dan steeds langzamer; de laatste
 // omgedraaide kaart bepaalt welke soort wint.
-const FLIPS = 45 // aantal kaarten dat wordt omgedraaid (de laatste wint)
+const DECK = 52 // een volledig kaartspel; het stopt ergens middenin
+const MAX_FLIPS = 46 // nooit dieper dan dit, zodat er altijd kaarten overblijven
 
-// wachttijd vóór kaart k: begint op ~25 ms en loopt op naar ~345 ms (totaal ±4,3 s)
-const flipDelay = (k) => 25 + 320 * (k / (FLIPS - 1)) ** 3.5
+// wachttijd vóór kaart k van n: razendsnel, dan steeds trager; de laatste
+// paar kaarten gaan heel langzaam (spanning!). Totaal ±4,5–6 s.
+const flipDelay = (k, n) => {
+  const base = 25 + 380 * (k / (n - 1)) ** 3.2
+  const left = n - 1 - k // hoeveel kaarten er nog komen
+  return left === 0 ? base + 420 : left === 1 ? base + 220 : left === 2 ? base + 90 : base
+}
 
 function CardBack({ style }) {
   return (
@@ -383,7 +389,9 @@ export function SuitGame({ candidates, onResult }) {
   const [cards, setCards] = useState(null)
   const [shown, setShown] = useState(0) // aantal omgedraaide kaarten
   const [final, setFinal] = useState(false)
-  const [tilts] = useState(() => Array.from({ length: FLIPS }, () => (Math.random() - 0.5) * 14))
+  // op welke kaart het spel stopt: ergens in het deck (30e–46e van 52)
+  const [flips] = useState(() => 30 + Math.floor(Math.random() * (MAX_FLIPS - 30 + 1)))
+  const [tilts] = useState(() => Array.from({ length: MAX_FLIPS }, () => (Math.random() - 0.5) * 14))
   const { begin } = useGameGuard()
 
   const taken = Object.values(owners)
@@ -391,19 +399,19 @@ export function SuitGame({ candidates, onResult }) {
 
   const runDeck = async (own) => {
     const stale = begin()
-    const deck = buildStrip(own, FLIPS)
+    const deck = buildStrip(own, flips)
     // serveerbonus: wissel een kaart van de soort van de gelukkige naar achteren
     const lucky = luckyPick(Object.values(own))
     const luckySuit = Object.keys(own).find((k) => own[k].id === lucky.id)
-    if (deck[FLIPS - 1].suit.id !== luckySuit) {
-      const j = deck.findIndex((c, i) => i < FLIPS - 1 && c.suit.id === luckySuit)
-      if (j !== -1) [deck[j], deck[FLIPS - 1]] = [deck[FLIPS - 1], deck[j]]
+    if (deck[flips - 1].suit.id !== luckySuit) {
+      const j = deck.findIndex((c, i) => i < flips - 1 && c.suit.id === luckySuit)
+      if (j !== -1) [deck[j], deck[flips - 1]] = [deck[flips - 1], deck[j]]
     }
     setCards(deck)
     setShown(0)
     await sleep(450) // eerst de dichte stapel tonen
-    for (let k = 0; k < FLIPS; k++) {
-      await sleep(flipDelay(k))
+    for (let k = 0; k < flips; k++) {
+      await sleep(flipDelay(k, flips))
       if (stale()) return
       setShown(k + 1)
       beep(900 + Math.random() * 300, 18, 'triangle', 0.05)
@@ -412,7 +420,7 @@ export function SuitGame({ candidates, onResult }) {
     if (stale()) return
     setFinal(true)
     beep(1047, 220, 'square', 0.08)
-    const c = deck[FLIPS - 1]
+    const c = deck[flips - 1]
     await sleep(1100)
     if (!stale()) onResult(own[c.suit.id], `Het werd ${c.suit.name} ${c.rank[1]}!`)
   }
@@ -429,9 +437,10 @@ export function SuitGame({ candidates, onResult }) {
   const top = cards && shown > 0 ? cards[shown - 1] : null
   const finalCard = final ? top : null
   const winnerSuit = finalCard?.suit.id
-  const remaining = cards ? FLIPS - shown : 0
+  // de dichte stapel loopt nooit leeg: het spel stopt ergens in het deck
+  const remaining = cards ? DECK - shown : 0
   // flip-snelheid volgt het tempo: snel in het begin, rustig aan het eind
-  const flipMs = Math.min(260, Math.max(70, flipDelay(Math.max(shown - 1, 0)) * 0.8))
+  const flipMs = Math.min(320, Math.max(70, flipDelay(Math.max(shown - 1, 0), flips) * 0.8))
 
   return (
     <div className="flex flex-col items-center gap-5 w-full">
@@ -448,7 +457,7 @@ export function SuitGame({ candidates, onResult }) {
           {/* dichte stapel: wordt zichtbaar dunner */}
           <div className="relative w-28 h-40" style={{ opacity: final ? 0.35 : 1, transition: 'opacity .3s' }}>
             {remaining > 0 &&
-              Array.from({ length: Math.min(6, Math.ceil(remaining / 8)) }).map((_, i) => (
+              Array.from({ length: Math.min(8, Math.max(2, Math.ceil(remaining / 6))) }).map((_, i) => (
                 <CardBack key={i} style={{ transform: `translate(${-i * 2}px, ${-i * 2}px)` }} />
               ))}
             {remaining === 0 && <div className="absolute inset-0 rounded-xl border-2 border-dashed border-white/20" />}
