@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase, saveMatchPoppers } from '../../supabaseClient'
 import PopperSection from './PopperSection'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { TeamNames } from '../shared/PlayerName'
 import SetsEditor from './SetsEditor'
 
 export default function GamesSetsScoreInput({ scheduleRow, session, players, nicknames, onSaved }) {
@@ -10,13 +11,7 @@ export default function GamesSetsScoreInput({ scheduleRow, session, players, nic
   const [error, setError] = useState(null)
   const [poppers, setPoppers] = useState({})
 
-  const playerName = (id) => {
-    const nick = nicknames?.[id]
-    return nick?.trim() || players.find((p) => p.id === id)?.name || '?'
-  }
   const playerObj = (id) => players.find((p) => p.id === id)
-  const team1 = `${playerName(scheduleRow.team1_p1)} & ${playerName(scheduleRow.team1_p2)}`
-  const team2 = `${playerName(scheduleRow.team2_p1)} & ${playerName(scheduleRow.team2_p2)}`
 
   const matchPlayerIds = [scheduleRow.team1_p1, scheduleRow.team1_p2, scheduleRow.team2_p1, scheduleRow.team2_p2]
 
@@ -60,20 +55,20 @@ export default function GamesSetsScoreInput({ scheduleRow, session, players, nic
   return (
     <div>
       <div className="flex items-center gap-2 mb-3 text-sm">
-        <div className="flex-1 flex flex-col items-center gap-1">
+        <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
           <div className="flex gap-1 justify-center">
             <PlayerAvatar player={playerObj(scheduleRow.team1_p1)} size={24} />
             <PlayerAvatar player={playerObj(scheduleRow.team1_p2)} size={24} />
           </div>
-          <span className="text-center font-semibold leading-tight text-gray-800">{team1}</span>
+          <TeamNames ids={[scheduleRow.team1_p1, scheduleRow.team1_p2]} players={players} nicknames={nicknames} className="font-semibold text-gray-800" />
         </div>
         <span className="text-gray-300 font-bold shrink-0">vs</span>
-        <div className="flex-1 flex flex-col items-center gap-1">
+        <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
           <div className="flex gap-1 justify-center">
             <PlayerAvatar player={playerObj(scheduleRow.team2_p1)} size={24} />
             <PlayerAvatar player={playerObj(scheduleRow.team2_p2)} size={24} />
           </div>
-          <span className="text-center font-semibold leading-tight text-gray-800">{team2}</span>
+          <TeamNames ids={[scheduleRow.team2_p1, scheduleRow.team2_p2]} players={players} nicknames={nicknames} className="font-semibold text-gray-800" />
         </div>
       </div>
 

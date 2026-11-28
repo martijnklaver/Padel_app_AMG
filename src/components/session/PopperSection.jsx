@@ -1,8 +1,6 @@
-import PlayerAvatar from '../shared/PlayerAvatar'
+import { PlayerName } from '../shared/PlayerName'
 
 export default function PopperSection({ playerIds, players, nicknames, counts, onChange }) {
-  const playerName = (id) => nicknames?.[id]?.trim() || players.find(p => p.id === id)?.name || '?'
-  const playerObj = (id) => players.find(p => p.id === id)
 
   const adjust = (id, delta) =>
     onChange({ ...counts, [id]: Math.max(0, (counts[id] || 0) + delta) })
@@ -16,8 +14,7 @@ export default function PopperSection({ playerIds, players, nicknames, counts, o
       <div className="grid grid-cols-2 grid-rows-2 grid-flow-col gap-x-2 gap-y-1.5">
         {playerIds.map(id => (
           <div key={id} className="flex items-center gap-1.5 min-w-0">
-            <PlayerAvatar player={playerObj(id)} size={24} />
-            <span className="flex-1 text-xs text-gray-600 truncate min-w-0">{playerName(id)}</span>
+            <PlayerName id={id} players={players} nicknames={nicknames} align="left" truncate className="flex-1 text-xs text-gray-600" />
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"

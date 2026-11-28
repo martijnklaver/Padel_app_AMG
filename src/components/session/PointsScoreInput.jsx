@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase, saveMatchPoppers } from '../../supabaseClient'
 import PopperSection from './PopperSection'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { TeamNames } from '../shared/PlayerName'
 
 export default function PointsScoreInput({ scheduleRow, session, players, nicknames, onSaved }) {
   const [s1, setS1] = useState('')
@@ -15,12 +16,6 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
   const sumOk = n1 + n2 === session.points_per_match
   const showWarn = s1 !== '' && s2 !== '' && !sumOk
 
-  const playerName = (id) => {
-    const nick = nicknames?.[id]
-    return nick?.trim() || players.find((p) => p.id === id)?.name || '?'
-  }
-  const team1 = `${playerName(scheduleRow.team1_p1)} & ${playerName(scheduleRow.team1_p2)}`
-  const team2 = `${playerName(scheduleRow.team2_p1)} & ${playerName(scheduleRow.team2_p2)}`
 
   const matchPlayerIds = [scheduleRow.team1_p1, scheduleRow.team1_p2, scheduleRow.team2_p1, scheduleRow.team2_p2]
 
@@ -69,12 +64,12 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
   return (
     <div>
       <div className="flex items-center gap-2">
-        <div className="flex-1 flex flex-col items-center gap-1.5">
+        <div className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
           <div className="flex gap-1 justify-center">
             <PlayerAvatar player={playerObj(scheduleRow.team1_p1)} size={28} />
             <PlayerAvatar player={playerObj(scheduleRow.team1_p2)} size={28} />
           </div>
-          <span className="text-center font-semibold text-sm leading-tight text-gray-800">{team1}</span>
+          <TeamNames ids={[scheduleRow.team1_p1, scheduleRow.team1_p2]} players={players} nicknames={nicknames} className="font-semibold text-sm text-gray-800" />
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <input
@@ -95,12 +90,12 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
             className="score-input"
           />
         </div>
-        <div className="flex-1 flex flex-col items-center gap-1.5">
+        <div className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
           <div className="flex gap-1 justify-center">
             <PlayerAvatar player={playerObj(scheduleRow.team2_p1)} size={28} />
             <PlayerAvatar player={playerObj(scheduleRow.team2_p2)} size={28} />
           </div>
-          <span className="text-center font-semibold text-sm leading-tight text-gray-800">{team2}</span>
+          <TeamNames ids={[scheduleRow.team2_p1, scheduleRow.team2_p2]} players={players} nicknames={nicknames} className="font-semibold text-sm text-gray-800" />
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import { computeSessionRanking, assignPositions } from '../../utils/tournament'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { PlayerName } from '../shared/PlayerName'
 
 // Live streak binnen de huidige sessie — alleen potjes op rij gewonnen, in
 // speelvolgorde (ronde). Gelijkspel telt niet mee (reset de streak niet, telt
@@ -83,7 +84,7 @@ export default function LiveRanking({ session, players, matches, nicknames }) {
                 <td className="py-2.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <PlayerAvatar player={p} size={20} />
-                    <span>{nicknames?.[p.id]?.trim() || p.name}</span>
+                    <PlayerName id={p.id} players={players} nicknames={nicknames} align="left" />
                     {streak && (
                       <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-full whitespace-nowrap">
                         {streak}

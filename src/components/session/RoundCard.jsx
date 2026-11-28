@@ -2,6 +2,7 @@ import PointsScoreInput from './PointsScoreInput'
 import GamesScoreInput from './GamesScoreInput'
 import GamesSetsScoreInput from './GamesSetsScoreInput'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { TeamNames } from '../shared/PlayerName'
 import { formatSetDetails } from '../../utils/tournament'
 
 export default function RoundCard({
@@ -15,10 +16,6 @@ export default function RoundCard({
   onEdit,
   muted,
 }) {
-  const playerName = (id) => {
-    const nick = nicknames?.[id]
-    return nick?.trim() || players.find((p) => p.id === id)?.name || '?'
-  }
 
   const findMatch = (row) =>
     matches.find(
@@ -54,12 +51,12 @@ export default function RoundCard({
           <div key={row.id}>
             {done ? (
               <div className="flex items-center gap-2">
-                <div className={`flex-1 flex flex-col items-center gap-1 text-sm ${match.winner === 1 ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
+                <div className={`flex-1 min-w-0 flex flex-col items-center gap-1 text-sm ${match.winner === 1 ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
                   <div className="flex gap-1 justify-center">
                     <PlayerAvatar player={p(row.team1_p1)} size={20} />
                     <PlayerAvatar player={p(row.team1_p2)} size={20} />
                   </div>
-                  <span className="text-center leading-tight">{playerName(row.team1_p1)} & {playerName(row.team1_p2)}</span>
+                  <TeamNames ids={[row.team1_p1, row.team1_p2]} players={players} nicknames={nicknames} />
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {session.score_mode === 'games_sets' ? (
@@ -79,12 +76,12 @@ export default function RoundCard({
                     </button>
                   )}
                 </div>
-                <div className={`flex-1 flex flex-col items-center gap-1 text-sm ${match.winner === 2 ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
+                <div className={`flex-1 min-w-0 flex flex-col items-center gap-1 text-sm ${match.winner === 2 ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
                   <div className="flex gap-1 justify-center">
                     <PlayerAvatar player={p(row.team2_p1)} size={20} />
                     <PlayerAvatar player={p(row.team2_p2)} size={20} />
                   </div>
-                  <span className="text-center leading-tight">{playerName(row.team2_p1)} & {playerName(row.team2_p2)}</span>
+                  <TeamNames ids={[row.team2_p1, row.team2_p2]} players={players} nicknames={nicknames} />
                 </div>
               </div>
             ) : !muted ? (
@@ -115,20 +112,20 @@ export default function RoundCard({
               )
             ) : (
               <div className="flex items-center gap-2 text-sm text-gray-500">
-                <div className="flex-1 flex flex-col items-center gap-1">
+                <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
                   <div className="flex gap-1 justify-center">
                     <PlayerAvatar player={p(row.team1_p1)} size={18} />
                     <PlayerAvatar player={p(row.team1_p2)} size={18} />
                   </div>
-                  <span className="text-center text-xs">{playerName(row.team1_p1)} & {playerName(row.team1_p2)}</span>
+                  <TeamNames ids={[row.team1_p1, row.team1_p2]} players={players} nicknames={nicknames} className="text-xs" />
                 </div>
                 <span className="text-gray-300 shrink-0">vs</span>
-                <div className="flex-1 flex flex-col items-center gap-1">
+                <div className="flex-1 min-w-0 flex flex-col items-center gap-1">
                   <div className="flex gap-1 justify-center">
                     <PlayerAvatar player={p(row.team2_p1)} size={18} />
                     <PlayerAvatar player={p(row.team2_p2)} size={18} />
                   </div>
-                  <span className="text-center text-xs">{playerName(row.team2_p1)} & {playerName(row.team2_p2)}</span>
+                  <TeamNames ids={[row.team2_p1, row.team2_p2]} players={players} nicknames={nicknames} className="text-xs" />
                 </div>
               </div>
             )}
