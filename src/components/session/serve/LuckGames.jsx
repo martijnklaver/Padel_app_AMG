@@ -1,7 +1,7 @@
 // Geluks-games: kaarten, gokkast en muntjes.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, beep, primeAudio, shuffle, sleep, useGameGuard } from './common'
+import { COLORS, beep, luckyPick, primeAudio, shuffle, sleep, useGameGuard } from './common'
 
 
 // ─── 🃏 Vier kaarten ─────────────────────────────────────────────────────────
@@ -10,7 +10,7 @@ import { COLORS, beep, primeAudio, shuffle, sleep, useGameGuard } from './common
 export function CardGame({ candidates, onResult }) {
   const [owners, setOwners] = useState({}) // cardIdx -> player
   const [flipped, setFlipped] = useState(false)
-  const [ballIdx] = useState(() => Math.floor(Math.random() * candidates.length))
+  const [ballIdx, setBallIdx] = useState(null) // pas bekend bij het omdraaien
   // willekeurige volgorde wie als eerste een kaart mag kiezen
   const [order] = useState(() => shuffle(candidates))
   const { alive, begin } = useGameGuard()
@@ -23,12 +23,15 @@ export function CardGame({ candidates, onResult }) {
     const next = { ...owners, [idx]: turn }
     setOwners(next)
     if (Object.keys(next).length === candidates.length) {
+      const winner = luckyPick(Object.values(next))
+      const bi = Number(Object.keys(next).find((k) => next[k].id === winner.id))
+      setBallIdx(bi)
       await sleep(600)
       if (!alive.current) return
       setFlipped(true)
       beep(1047, 200, 'square', 0.08)
       await sleep(1100)
-      if (alive.current) onResult(next[ballIdx], 'Die trok de gouden kaart!')
+      if (alive.current) onResult(next[bi], 'Die trok de gouden kaart!')
     }
   }
 
@@ -167,14 +170,18 @@ function Lever({ disabled, onPull }) {
 
 const MAX_PULLS = 3
 
-// Uitkomst van één trek. Bij de laatste toegestane trek komt er altijd een
-// paar, zodat het spel nooit langer dan MAX_PULLS keer trekken duurt.
-function rollReels(n, forcePair) {
-  if (!forcePair) return [0, 1, 2].map(() => Math.floor(Math.random() * n))
-  const who = Math.floor(Math.random() * n)
-  const other = Math.floor(Math.random() * n) // kan ook dezelfde zijn: jackpot
-  const odd = Math.floor(Math.random() * 3) // welke rol de "andere" krijgt
-  return [0, 1, 2].map((i) => (i === odd ? other : who))
+// Uitkomst van één trek voor de (vooraf gekozen) winnaar `who`. Een paar komt
+// even vaak als bij echt willekeurige rollen (62,5% bij 4 spelers); bij de
+// laatste toegestane trek altijd, zodat het spel nooit langer duurt.
+const PAIR_CHANCE = 1 - (4 * 3 * 2) / 4 ** 3
+function rollReels(n, who, forcePair) {
+  if (forcePair || Math.random() < PAIR_CHANCE) {
+    const other = Math.floor(Math.random() * n) // kan ook dezelfde zijn: jackpot
+    const odd = Math.floor(Math.random() * 3) // welke rol de "andere" krijgt
+    return [0, 1, 2].map((i) => (i === odd ? other : who))
+  }
+  // geen paar: drie verschillende spelers
+  return shuffle([...Array(n).keys()]).slice(0, 3)
 }
 
 // Speler die minstens 2 keer op de rollen staat (of null)
@@ -196,6 +203,8 @@ export function SlotGame({ candidates, onResult }) {
   const { begin } = useGameGuard()
   const iv = useRef(null)
   useEffect(() => () => clearInterval(iv.current), [])
+  // winnaar ligt vooraf vast (met serveerbonus); de rollen bepalen wannéér
+  const [chosen] = useState(() => candidates.indexOf(luckyPick(candidates)))
 
   const spin = async () => {
     if (pulled) return
@@ -204,7 +213,7 @@ export function SlotGame({ candidates, onResult }) {
     setPulled(true)
     setMiss(false)
     const stale = begin()
-    const final = rollReels(candidates.length, thisAttempt >= MAX_PULLS)
+    const final = rollReels(candidates.length, chosen, thisAttempt >= MAX_PULLS)
     const isStopped = [false, false, false]
     setStopped([false, false, false])
     iv.current = setInterval(() => {
@@ -383,6 +392,13 @@ export function SuitGame({ candidates, onResult }) {
   const runDeck = async (own) => {
     const stale = begin()
     const deck = buildStrip(own, FLIPS)
+    // serveerbonus: wissel een kaart van de soort van de gelukkige naar achteren
+    const lucky = luckyPick(Object.values(own))
+    const luckySuit = Object.keys(own).find((k) => own[k].id === lucky.id)
+    if (deck[FLIPS - 1].suit.id !== luckySuit) {
+      const j = deck.findIndex((c, i) => i < FLIPS - 1 && c.suit.id === luckySuit)
+      if (j !== -1) [deck[j], deck[FLIPS - 1]] = [deck[FLIPS - 1], deck[j]]
+    }
     setCards(deck)
     setShown(0)
     await sleep(450) // eerst de dichte stapel tonen

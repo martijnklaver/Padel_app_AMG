@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import PointsScoreInput from './PointsScoreInput'
 import ServerPicker from './ServerPicker'
+import { recordServe, serveWeights } from './serve/common'
 import GamesScoreInput from './GamesScoreInput'
 import GamesSetsScoreInput from './GamesSetsScoreInput'
 import PlayerAvatar from '../shared/PlayerAvatar'
@@ -44,6 +45,11 @@ export default function RoundCard({
     scheduleRows.flatMap((r) => [r.team1_p1, r.team1_p2, r.team2_p1, r.team2_p2])
   )
   const bench = sessionPlayers.filter((p) => !playingIds.has(p.id))
+  const pickerCandidates = scheduleRows[0]
+    ? [scheduleRows[0].team1_p1, scheduleRows[0].team1_p2, scheduleRows[0].team2_p1, scheduleRows[0].team2_p2]
+        .map((id) => players.find((p) => p.id === id))
+        .filter(Boolean)
+    : []
 
   const scoreLabel = (match) => {
     if (!match?.is_completed) return null
@@ -67,14 +73,16 @@ export default function RoundCard({
 
       {showPicker && (
         <ServerPicker
-          candidates={[scheduleRows[0].team1_p1, scheduleRows[0].team1_p2, scheduleRows[0].team2_p1, scheduleRows[0].team2_p2]
-            .map((id) => players.find((p) => p.id === id))
-            .filter(Boolean)}
+          candidates={pickerCandidates}
+          weights={serveWeights(session.id, pickerCandidates, roundNumber)}
           extra={bench[0]}
           nicknames={nicknames}
           roundLabel={title}
           autoPick={serveMode === 'auto'}
-          onPicked={(player) => setServer({ round: roundNumber, player })}
+          onPicked={(player) => {
+            setServer({ round: roundNumber, player })
+            recordServe(session.id, roundNumber, player.id)
+          }}
           onClose={() => setShowPicker(false)}
         />
       )}

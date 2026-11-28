@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import { TeamNames } from '../shared/PlayerName'
-import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard } from './serve/common'
+import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard, luckyIndex, luckyPick, setLuckWeights } from './serve/common'
 import { ReactionGame, StopwatchGame, TapSprintGame } from './serve/SkillGames'
 import { BombGame, SnailRace, QuakeGame } from './serve/WatchGames'
 import { CardGame, SlotGame, SuitGame } from './serve/LuckGames'
@@ -20,7 +20,7 @@ const METHODS = [
   { id: 'snail', icon: '🐌', label: 'Slakkenrace', desc: 'Kijk maar: de snelste slak serveert.' },
   { id: 'quake', icon: '🏚️', label: 'Aardbeving', desc: 'Kijk maar: welk huis blijft er staan?' },
   { id: 'cards', icon: '🃏', label: 'Vier kaarten', desc: 'Kies om de beurt een kaart. Wie de 🎾 heeft, serveert.' },
-  { id: 'slot', icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel! De middelste rol wint, drie dezelfde is jackpot!', selfStart: true },
+  { id: 'slot', icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel: twee keer dezelfde speler wint, max 3 keer trekken.', selfStart: true },
   { id: 'suits', icon: '♠️', label: 'Kaartsoort', desc: 'Kies schoppen, harten, ruiten of klaveren. Op welke soort stopt het spel?' },
   { id: 'target', icon: '🎯', label: 'Bal in het doel' },
   { id: 'bar', icon: '📏', label: 'Stop de balk' },
@@ -99,7 +99,7 @@ function Twister({ candidates, onResult }) {
   const spin = () => {
     primeAudio()
     setWinnerIdx(null)
-    const w = Math.floor(Math.random() * n)
+    const w = luckyIndex(candidates)
     // Het racket wijst bij rotatie 0 naar boven (vak 0 begint daar). Draai zo
     // dat de kop eindigt op een willekeurig punt binnen het winnende vak.
     const target = w * seg + seg / 2 + (Math.random() - 0.5) * seg * 0.7
@@ -202,7 +202,7 @@ function Wheel({ candidates, onResult }) {
 
   const spin = () => {
     primeAudio()
-    const w = Math.floor(Math.random() * n)
+    const w = luckyIndex(candidates)
     // De bal staat bovenaan. De schijf moet zo eindigen dat een willekeurig
     // punt binnen het winnende vak precies onder de bal staat.
     const target = w * seg + seg / 2 + (Math.random() - 0.5) * seg * 0.7
@@ -335,7 +335,7 @@ function FingerPick({ candidates, onResult }) {
         t += gap
         gap = Math.max(85, gap * 0.8)
       }
-      const w = pick(candidates)
+      const w = luckyPick(candidates)
       const f = Object.values(fingersRef.current).find((x) => x.pid === w.id)
       setWinPos(f ? { x: f.x, y: f.y } : null)
       setWinner(w)
@@ -588,7 +588,12 @@ const GAMES = {
   dice: DiceGame,
 }
 
-export default function ServerPicker({ candidates, extra, nicknames, roundLabel, autoPick = false, onPicked, onClose }) {
+export default function ServerPicker({ candidates, extra, nicknames, roundLabel, weights, autoPick = false, onPicked, onClose }) {
+  // serveerbonus voor deze ronde (wie minder vaak serveerde, maakt iets meer kans)
+  // (bij elke render gezet, vóór de effects van de spellen; geen opruimen nodig:
+  // de gewichten worden alleen binnen de picker gebruikt)
+  setLuckWeights(weights)
+
   // stage: intro (willekeurige game klaar om te starten) | menu (zelf kiezen) | playing | result
   const [stage, setStage] = useState('intro')
   const [method, setMethod] = useState(() => pick(METHODS).id)
@@ -651,7 +656,7 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
     reset()
     setStage('playing')
     setMethod(null)
-    handleResult(pick(candidates), '', 0)
+    handleResult(luckyPick(candidates), '', 0)
   }
 
   // Automatisch-modus: geen spel, meteen een willekeurige serveerder

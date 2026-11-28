@@ -1,7 +1,7 @@
 // Extra minigames voor "Wie serveert?".
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, TouchZones, beep, boom, countdown, formatSec, pick, primeAudio, shuffle, sleep, useGameGuard } from './common'
+import { COLORS, TouchZones, beep, boom, countdown, formatSec, luckyIndex, luckyOrder, luckyPick, pick, primeAudio, shuffle, sleep, useGameGuard } from './common'
 
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -395,11 +395,15 @@ export function MarbleGame({ candidates, onResult }) {
     const width = boardRef.current?.clientWidth || 340
     setW(width)
     const { zig, pegs, doors, segs } = marbleLayout(width)
-    // startposities over de breedte verdeeld, in willekeurige volgorde
-    const slots = shuffle(candidates.map((_, i) => i))
-    const bs = candidates.map((c, i) => ({
+    // startposities over de breedte verdeeld. De middelste plekken zijn iets
+    // gunstiger: spelers met serveerbonus krijgen die vaker.
+    const n = candidates.length
+    const slotPref = [...Array(n).keys()].sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2))
+    const slotOf = {}
+    luckyOrder(candidates).forEach((c, k) => { slotOf[c.id] = slotPref[k] })
+    const bs = candidates.map((c) => ({
       id: c.id,
-      x: ((slots[i] + 0.5) / candidates.length) * width + (Math.random() - 0.5) * 14,
+      x: ((slotOf[c.id] + 0.5) / n) * width + (Math.random() - 0.5) * 14,
       y: MB_R + 2,
       vx: (Math.random() - 0.5) * 60,
       vy: 0,
@@ -412,6 +416,7 @@ export function MarbleGame({ candidates, onResult }) {
     let last = null
     const t0 = performance.now()
     let finished = false
+    let finishedAt = 0
     let lastClick = 0
 
     // ── simulatie ──
@@ -499,6 +504,7 @@ export function MarbleGame({ candidates, onResult }) {
         const timeout = now - t0 > 14000
         if (over.length || timeout) {
           finished = true
+          finishedAt = now
           const first = (over.length ? over : bs).sort((a, b) => b.y - a.y)[0]
           const w = candidates.find((c) => c.id === first.id)
           setWinner(w)
@@ -514,7 +520,8 @@ export function MarbleGame({ candidates, onResult }) {
       setDoorsOpen(doorState.map((d) => d.open))
       setLead(leader.id)
       setBalls(bs.map((b) => ({ ...b })))
-      if (!finished || now - t0 < 30000) raf = requestAnimationFrame(frame)
+      // na de finish nog even doorrollen, daarna stoppen (spaart de batterij)
+      if (!finished || now - finishedAt < 1500) raf = requestAnimationFrame(frame)
     }
     const startTimer = setTimeout(() => {
       if (!stale()) raf = requestAnimationFrame(frame)
@@ -631,7 +638,7 @@ export function BalloonGame({ candidates, onResult }) {
   useEffect(() => {
     const stale = begin()
     ;(async () => {
-      const w = pick(candidates)
+      const w = luckyPick(candidates)
       const losers = shuffle(candidates.filter((c) => c.id !== w.id))
       await sleep(900)
       for (const l of losers) {
@@ -745,7 +752,7 @@ export function DuckGame({ candidates, onResult }) {
     const stale = begin()
     const W = pond.current.clientWidth
     const H = pond.current.clientHeight
-    const target = Math.floor(Math.random() * candidates.length)
+    const target = luckyIndex(candidates)
     const params = candidates.map((_, i) => ({
       speed: 0.0007 + Math.random() * 0.0006,
       phase: Math.random() * Math.PI * 2,
@@ -754,6 +761,7 @@ export function DuckGame({ candidates, onResult }) {
     const t0 = performance.now()
     let raf
     let hookY = -40
+    let hookX = W / 2
     let caughtAt = null
     let winnerSet = false
     const loop = (now) => {
@@ -767,13 +775,13 @@ export function DuckGame({ candidates, onResult }) {
           dir: Math.cos(t * p.speed + p.phase) >= 0 ? 1 : -1,
         }
       })
-      // na 2 s zakt de haak richting het (willekeurig gekozen) doeleendje
-      let hx = W / 2
+      // na 2 s glijdt de haak naar het doeleendje en zakt erheen
       if (t > 2000 && caughtAt === null) {
         hookY = Math.min(pos[target].y - 30, hookY + 0.22 * 16)
-        hx = pos[target].x
+        hookX += (pos[target].x - hookX) * 0.12
         if (hookY >= pos[target].y - 30) { caughtAt = now; beep(1100, 120, 'square', 0.08) }
       }
+      let hx = hookX
       if (caughtAt !== null) {
         // eendje wordt omhooggetakeld
         const lift = (now - caughtAt) * 0.25
@@ -892,7 +900,7 @@ export function VolcanoGame({ candidates, onResult }) {
       setErupt(true)
       navigator.vibrate?.([150, 80, 300])
       blast()
-      const w = pick(candidates)
+      const w = luckyPick(candidates)
       const losers = shuffle(candidates.filter((c) => c.id !== w.id))
       let level = 8
       const gone = new Set()
@@ -1227,7 +1235,7 @@ export function PresentGame({ candidates, onResult }) {
   const [owners, setOwners] = useState({}) // giftIdx -> player
   const [opened, setOpened] = useState([]) // giftIdx's die al open zijn, in volgorde
   const [revealing, setRevealing] = useState(false)
-  const [goldIdx] = useState(() => Math.floor(Math.random() * candidates.length))
+  const [goldIdx, setGoldIdx] = useState(null) // pas bekend bij het uitpakken
   const [duds] = useState(() => shuffle(DUDS))
   const { begin } = useGameGuard()
 
@@ -1245,12 +1253,15 @@ export function PresentGame({ candidates, onResult }) {
 
     // Uitpakken: eerst alle troep in willekeurige volgorde, het gouden racket als laatste
     const stale = begin()
+    const lucky = luckyPick(Object.values(next))
+    const gi = Number(Object.keys(next).find((k) => next[k].id === lucky.id))
+    setGoldIdx(gi)
     setRevealing(true)
-    const seq = [...shuffle(candidates.map((_, i) => i).filter((i) => i !== goldIdx)), goldIdx]
+    const seq = [...shuffle(candidates.map((_, i) => i).filter((i) => i !== gi)), gi]
     const step = (REVEAL_MS - 600) / seq.length
     await sleep(400)
     for (let k = 0; k < seq.length; k++) {
-      const isGold = seq[k] === goldIdx
+      const isGold = seq[k] === gi
       // laatste cadeau: iets langer spanning (de doos trilt dan)
       await sleep(isGold ? step * 0.9 : step * 0.6)
       if (stale()) return
@@ -1260,7 +1271,7 @@ export function PresentGame({ candidates, onResult }) {
       if (!isGold) await sleep(step * 0.4)
     }
     await sleep(200)
-    if (!stale()) onResult(next[goldIdx])
+    if (!stale()) onResult(next[gi])
   }
 
   const ownerName = (idx) => owners[idx]?.name

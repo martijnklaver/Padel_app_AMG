@@ -1,7 +1,7 @@
 // Kijk-games: niemand hoeft iets aan te raken, gewoon genieten.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, beep, boom, pick, shuffle, sleep, useGameGuard } from './common'
+import { COLORS, beep, boom, luckyPick, shuffle, sleep, useGameGuard } from './common'
 
 
 // ─── 💣 Bom ──────────────────────────────────────────────────────────────────
@@ -42,6 +42,7 @@ export function BombGame({ candidates, onResult }) {
     let last = performance.now()
     const start = last
     let bombShown = false
+    let bombPos = null
     let lastTick = 0
 
     const loop = (now) => {
@@ -66,7 +67,8 @@ export function BombGame({ candidates, onResult }) {
 
       if (!bombShown && t > BOMB_AT) {
         bombShown = true
-        setBomb({ x: W * (0.2 + Math.random() * 0.6), y: H * (0.2 + Math.random() * 0.6) })
+        bombPos = { x: W * (0.2 + Math.random() * 0.6), y: H * (0.2 + Math.random() * 0.6) }
+        setBomb(bombPos)
       }
       if (bombShown) {
         const remaining = Math.ceil((BOOM_AT - t) / 800)
@@ -77,18 +79,16 @@ export function BombGame({ candidates, onResult }) {
         }
       }
       if (t < BOOM_AT) raf = requestAnimationFrame(loop)
-      else explode()
+      else explode(bombPos)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const bombRef = useRef(null)
-  useEffect(() => { bombRef.current = bomb }, [bomb])
-
-  const explode = async () => {
-    const b = bombRef.current
+  // b wordt direct doorgegeven: na terugkomen in de app (animatie stond stil)
+  // kan de bom in hetzelfde frame verschijnen én ontploffen
+  const explode = async (b) => {
     boom()
     navigator.vibrate?.([80, 40, 120])
     setExploded(true)
@@ -325,7 +325,7 @@ export function QuakeGame({ candidates, onResult }) {
       if (stale()) return
       setShaking(true)
       navigator.vibrate?.([200, 100, 200, 100, 400])
-      const w = pick(candidates)
+      const w = luckyPick(candidates)
       const losers = shuffle(candidates.filter((c) => c.id !== w.id))
       await sleep(1600)
       for (const l of losers) {

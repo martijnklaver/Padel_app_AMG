@@ -115,7 +115,7 @@ export function StopwatchGame({ candidates, onResult }) {
     }
     const best = Math.min(...entries.map(([, ms]) => Math.abs(ms - TARGET)))
     const bestIds = entries.filter(([, ms]) => Math.abs(ms - TARGET) === best).map(([id]) => id)
-    const w = candidates.find((c) => c.id === pick(bestIds))
+    const w = candidates.find((c) => String(c.id) === String(pick(bestIds)))
     const ms = stopsRef.current[w.id]
     setWinner(w)
     setLabel(Math.round(ms) === TARGET ? 'PRECIES 5,00!' : `${formatSec(ms)} s 🎯`)

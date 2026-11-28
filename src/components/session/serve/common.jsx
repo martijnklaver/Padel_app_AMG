@@ -282,3 +282,72 @@ export function ServeModeToggle({ value, onChange, dark = false, compact = false
     </div>
   )
 }
+
+// ─── Serveerbonus ───────────────────────────────────────────────────────────
+// Wie deze sessie minder vaak heeft geserveerd, maakt bij de geluksspellen iets
+// meer kans. Per ronde onthouden we wie er serveerde (op dit toestel), zodat
+// 'Opnieuw' in dezelfde ronde niet dubbel telt.
+// Bonus: +15% gewicht per keer minder geserveerd dan de koploper, max +45%.
+// Met 4 spelers is dat hooguit ~33% kans in plaats van 25%.
+const SERVE_BONUS_STEP = 0.15
+const SERVE_BONUS_MAX = 0.45
+const servesKey = (sessionId) => `padel:serves:${sessionId}`
+
+function readServes(sessionId) {
+  try {
+    return JSON.parse(localStorage.getItem(servesKey(sessionId)) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function recordServe(sessionId, round, playerId) {
+  try {
+    const all = readServes(sessionId)
+    all[round] = playerId
+    localStorage.setItem(servesKey(sessionId), JSON.stringify(all))
+  } catch {
+    /* opslag niet beschikbaar */
+  }
+}
+
+// Gewicht per speler (id -> 1..1.45) voor deze ronde
+export function serveWeights(sessionId, candidates, currentRound) {
+  const all = readServes(sessionId)
+  const count = {}
+  Object.entries(all).forEach(([round, pid]) => {
+    if (Number(round) !== Number(currentRound)) count[pid] = (count[pid] || 0) + 1
+  })
+  const max = Math.max(0, ...candidates.map((c) => count[c.id] || 0))
+  return Object.fromEntries(
+    candidates.map((c) => [c.id, 1 + Math.min(SERVE_BONUS_MAX, SERVE_BONUS_STEP * (max - (count[c.id] || 0)))])
+  )
+}
+
+// De picker zet de gewichten voor de lopende ronde; de spellen lezen ze hier.
+let luckWeights = {}
+export function setLuckWeights(weights) {
+  luckWeights = weights || {}
+}
+const weightOf = (p) => luckWeights[p?.id] ?? 1
+
+// Gewogen willekeurige keuze (zonder bonus: gewoon eerlijk)
+export function luckyPick(arr) {
+  const total = arr.reduce((s, p) => s + weightOf(p), 0)
+  let r = Math.random() * total
+  for (const p of arr) {
+    r -= weightOf(p)
+    if (r < 0) return p
+  }
+  return arr[arr.length - 1]
+}
+
+export const luckyIndex = (arr) => arr.indexOf(luckyPick(arr))
+
+// Gewogen volgorde (spelers met bonus staan vaker vooraan)
+export function luckyOrder(arr) {
+  return arr
+    .map((p) => ({ p, key: Math.random() ** (1 / weightOf(p)) }))
+    .sort((a, b) => b.key - a.key)
+    .map((x) => x.p)
+}
