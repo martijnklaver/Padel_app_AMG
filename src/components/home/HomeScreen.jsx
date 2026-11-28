@@ -70,6 +70,14 @@ export default function HomeScreen({ players, onSessionCreated, onSelectSession,
         </button>
       </div>
 
+      {/* TIJDELIJK: versiecheck — verwijderen zodra bevestigd is dat live de nieuwste versie draait */}
+      <button
+        onClick={() => alert('Versie van 28 november 2026')}
+        className="w-full mb-4 rounded-lg border-2 border-dashed border-orange-400 bg-orange-50 py-2 text-sm font-semibold text-orange-700"
+      >
+        🧪 Testversie: 28 november 2026
+      </button>
+
       {!loading && <HomeHero players={players} sessions={sessions} matches={matches} />}
 
       {loading ? (
