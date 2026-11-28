@@ -34,7 +34,7 @@ export default function PlayerAvatar({ player, size = 32 }) {
         src={player.avatar_url}
         alt={player.name}
         loading="eager"
-        fetchPriority="high"
+        fetchpriority="high"
         onLoad={() => setLoaded(true)}
         onError={() => setLoaded(false)}
         className="rounded-full object-cover absolute inset-0 transition-opacity duration-150"

@@ -356,6 +356,7 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
           onEdit={(match, row) => setEditData({ match, row })}
           openPickerSignal={pickerSignal}
           serveMode={serveMode}
+          allSchedule={schedule}
         />
       )}
 

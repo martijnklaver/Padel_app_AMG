@@ -1,12 +1,18 @@
 // Kijk-games: niemand hoeft iets aan te raken, gewoon genieten.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, beep, boom, luckyPick, shuffle, sleep, useGameGuard } from './common'
+import { COLORS, PadelBall, beep, boom, luckyPick, shuffle, sleep, useGameGuard } from './common'
 
 
 // ─── 💣 Bom ──────────────────────────────────────────────────────────────────
-// De naamkaartjes zweven door het veld. Er valt een bom met een lont; bij de
-// knal overleeft alleen het kaartje dat het verst van de bom af ligt.
+// De naamkaartjes zweven door het veld. Er valt een padelbal met een lont; bij
+// de knal overleeft alleen het kaartje dat het verst van de bal af ligt.
+// Van de bal blijven alleen gele vilt-pluisjes over.
+const FLUFF = Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2
+  const d = 50 + (i % 3) * 22
+  return { dx: Math.cos(a) * d, dy: Math.sin(a) * d, size: 5 + (i % 4) * 2 }
+})
 const CARD_W = 104
 const CARD_H = 48
 const ARENA_H = 420
@@ -179,10 +185,34 @@ export function BombGame({ candidates, onResult }) {
                   }}
                 />
                 <span className="text-6xl relative">💥</span>
+                {/* gele vilt-pluisjes van de ontplofte padelbal */}
+                {FLUFF.map((f, i) => (
+                  <span
+                    key={i}
+                    className="absolute rounded-full"
+                    style={{
+                      width: f.size,
+                      height: f.size,
+                      background: '#d4e83a',
+                      boxShadow: '0 0 4px #f4ff8a',
+                      filter: 'blur(0.5px)',
+                      '--dx': `${f.dx}px`,
+                      '--dy': `${f.dy}px`,
+                      animation: 'fluff 1.1s ease-out forwards',
+                    }}
+                  />
+                ))}
               </>
             ) : (
               <div className="flex flex-col items-center">
-                <span className="text-5xl animate-bounce">💣</span>
+                {/* padelbal met een brandende lont */}
+                <div className="relative animate-bounce">
+                  <svg width="26" height="26" viewBox="0 0 26 26" className="absolute -top-5 left-6 overflow-visible">
+                    <path d="M 2 24 Q 10 14 6 4" stroke="#78350f" strokeWidth="3" fill="none" strokeLinecap="round" />
+                  </svg>
+                  <span className="absolute -top-7 left-9 text-base" style={{ animation: 'craterglow .3s ease-in-out infinite' }}>✨</span>
+                  <PadelBall size={52} />
+                </div>
                 {fuse && <span className="text-xl font-extrabold text-red-400">{fuse}</span>}
               </div>
             )}
@@ -194,7 +224,7 @@ export function BombGame({ candidates, onResult }) {
           ? `💀 R.I.P. ${candidates.filter((c) => c.id !== winner.id).map((c) => c.name).join(', ')}`
           : bomb
           ? 'De lont brandt…'
-          : 'Wie overleeft de bom?'}
+          : 'Wie overleeft de padelbom?'}
       </p>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // Gedeelde bouwstenen voor de "Wie serveert?"-minigames.
 // Serveren is een beloning: in elke game wint de beste (of de gelukkigste).
@@ -285,8 +285,9 @@ export function ServeModeToggle({ value, onChange, dark = false, compact = false
 
 // ─── Serveerbonus ───────────────────────────────────────────────────────────
 // Wie deze sessie minder vaak heeft geserveerd, maakt bij de geluksspellen iets
-// meer kans. Per ronde onthouden we wie er serveerde (op dit toestel), zodat
-// 'Opnieuw' in dezelfde ronde niet dubbel telt.
+// meer kans. Per ronde onthouden we wie er serveerde, zodat 'Opnieuw' in
+// dezelfde ronde niet dubbel telt. Bron: de database (schedule.server_id, voor
+// alle telefoons samen); dit toestel onthoudt het ook, als reserve.
 // Bonus: +15% gewicht per keer minder geserveerd dan de koploper, max +45%.
 // Met 4 spelers is dat hooguit ~33% kans in plaats van 25%.
 const SERVE_BONUS_STEP = 0.15
@@ -311,9 +312,10 @@ export function recordServe(sessionId, round, playerId) {
   }
 }
 
-// Gewicht per speler (id -> 1..1.45) voor deze ronde
-export function serveWeights(sessionId, candidates, currentRound) {
-  const all = readServes(sessionId)
+// Gewicht per speler (id -> 1..1.45) voor deze ronde.
+// dbServers: { ronde: spelerId } uit de database; gaat vóór wat dit toestel weet.
+export function serveWeights(sessionId, candidates, currentRound, dbServers = {}) {
+  const all = { ...readServes(sessionId), ...dbServers }
   const count = {}
   Object.entries(all).forEach(([round, pid]) => {
     if (Number(round) !== Number(currentRound)) count[pid] = (count[pid] || 0) + 1
@@ -350,4 +352,134 @@ export function luckyOrder(arr) {
     .map((p) => ({ p, key: Math.random() ** (1 / weightOf(p)) }))
     .sort((a, b) => b.key - a.key)
     .map((x) => x.p)
+}
+
+// ─── Padel-sfeer ────────────────────────────────────────────────────────────
+// "Pok": het geluid van een bal op een racket (korte tik + doffe toon)
+export function pok(delay = 0) {
+  if (!audioCtx) return
+  const t = audioCtx.currentTime + delay / 1000
+  const osc = audioCtx.createOscillator()
+  const gain = audioCtx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(520, t)
+  osc.frequency.exponentialRampToValueAtTime(140, t + 0.08)
+  gain.gain.setValueAtTime(0.5, t)
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12)
+  osc.connect(gain).connect(audioCtx.destination)
+  osc.start(t)
+  osc.stop(t + 0.14)
+  // korte 'tik' van de snaren
+  const len = 0.02
+  const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * len), audioCtx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
+  const src = audioCtx.createBufferSource()
+  const g2 = audioCtx.createGain()
+  g2.gain.value = 0.25
+  src.buffer = buf
+  src.connect(g2).connect(audioCtx.destination)
+  src.start(t)
+}
+
+// Getekende padelbal: geel vilt met de witte naad
+export function PadelBall({ size = 24, style, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" style={style} className={className}>
+      <defs>
+        <radialGradient id="pbFelt" cx=".35" cy=".3" r=".8">
+          <stop offset="0" stopColor="#f4ff8a" />
+          <stop offset=".6" stopColor="#d4e83a" />
+          <stop offset="1" stopColor="#9fb520" />
+        </radialGradient>
+      </defs>
+      <circle cx="20" cy="20" r="18.5" fill="url(#pbFelt)" />
+      <path d="M 6 8 Q 17 20 6 32" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M 34 8 Q 23 20 34 32" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// Regen van padelballen bij de uitslag
+export function BallConfetti({ count = 26 }) {
+  const [balls] = useState(() =>
+    Array.from({ length: count }, () => ({
+      x: Math.random() * 100,
+      size: 16 + Math.random() * 18,
+      dur: 1.8 + Math.random() * 1.6,
+      delay: Math.random() * 0.9,
+      spin: (Math.random() < 0.5 ? -1 : 1) * (240 + Math.random() * 360),
+      drift: (Math.random() - 0.5) * 80,
+    }))
+  )
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-[70]">
+      {balls.map((b, i) => (
+        <div
+          key={i}
+          className="absolute -top-10"
+          style={{
+            left: `${b.x}%`,
+            '--drift': `${b.drift}px`,
+            '--spin': `${b.spin}deg`,
+            animation: `ballfall ${b.dur}s ${b.delay}s cubic-bezier(.35,.1,.7,1) both`,
+          }}
+        >
+          <PadelBall size={b.size} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Tekst in de stijl van een digitaal scorebord langs de baan
+export function Led({ children, className = '', as: Tag = 'span' }) {
+  return <Tag className={`led ${className}`}>{children}</Tag>
+}
+
+// Padelbaan van bovenaf (subtiel): donkerblauw, zachte lijnen, glazen
+// achterwanden, gaas aan de zijkanten en een net in het midden.
+// Wordt gebruikt als achtergrond van de minigames én als speelveld.
+export function PadelCourt({ className = '', style, children }) {
+  return (
+    <div className={`overflow-hidden rounded-3xl ${className}`} style={style}>
+      <div className="absolute inset-0 rounded-3xl" style={{ background: 'rgba(186,230,253,.18)' }} />
+      {/* speelvlak */}
+      <div className="absolute rounded-md" style={{ inset: 12, background: '#1e3a8a' }} />
+      {/* glas (achterwanden) en gaas (zijkanten) */}
+      <div
+        className="absolute inset-x-0 top-0 h-3"
+        style={{ background: 'linear-gradient(rgba(224,242,254,.45), rgba(186,230,253,.2))' }}
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-3"
+        style={{ background: 'linear-gradient(rgba(186,230,253,.2), rgba(224,242,254,.45))' }}
+      />
+      {['left-0', 'right-0'].map((side) => (
+        <div
+          key={side}
+          className={`absolute ${side} top-[30%] bottom-[30%] w-3`}
+          style={{ background: 'repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 1px, transparent 1px 6px)' }}
+        />
+      ))}
+      {/* servicelijnen en middenlijn */}
+      <div className="absolute h-0.5 bg-white/35" style={{ left: 12, right: 12, top: '24%' }} />
+      <div className="absolute h-0.5 bg-white/35" style={{ left: 12, right: 12, bottom: '24%' }} />
+      <div className="absolute w-0.5 bg-white/35" style={{ left: 'calc(50% - 1px)', top: '24%', bottom: '24%' }} />
+      {/* net */}
+      <div
+        className="absolute h-2.5"
+        style={{
+          left: 4,
+          right: 4,
+          top: 'calc(50% - 5px)',
+          opacity: 0.55,
+          background: 'repeating-linear-gradient(90deg, rgba(255,255,255,.9) 0 2px, rgba(17,24,39,.85) 2px 6px)',
+          borderTop: '2px solid #fff',
+          borderBottom: '2px solid #fff',
+        }}
+      />
+      {children}
+    </div>
+  )
 }

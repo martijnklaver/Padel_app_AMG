@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import PointsScoreInput from './PointsScoreInput'
 import ServerPicker from './ServerPicker'
 import { recordServe, serveWeights } from './serve/common'
+import { supabase } from '../../supabaseClient'
 import GamesScoreInput from './GamesScoreInput'
 import GamesSetsScoreInput from './GamesSetsScoreInput'
 import PlayerAvatar from '../shared/PlayerAvatar'
@@ -20,6 +21,7 @@ export default function RoundCard({
   muted,
   openPickerSignal,
   serveMode = 'games',
+  allSchedule = [],
 }) {
   const [showPicker, setShowPicker] = useState(false)
   // Na een opgeslagen score meteen het startscherm voor de nieuwe ronde tonen
@@ -29,7 +31,23 @@ export default function RoundCard({
   // Gekozen serveerder per ronde (alleen lokaal, voor deze ronde)
   const [server, setServer] = useState(null) // { round, player }
   const roundNumber = scheduleRows[0]?.round_number
-  const currentServer = server?.round === roundNumber ? server.player : null
+  // Serveerder per ronde uit de database (gezet door elke telefoon)
+  const dbServers = {}
+  allSchedule.forEach((r) => { if (r.server_id) dbServers[r.round_number] = r.server_id })
+  const dbServer = dbServers[roundNumber] ? players.find((p) => p.id === dbServers[roundNumber]) : null
+  const currentServer = (server?.round === roundNumber ? server.player : null) ?? dbServer
+
+  const saveServer = async (player) => {
+    setServer({ round: roundNumber, player })
+    recordServe(session.id, roundNumber, player.id)
+    const { error } = await supabase
+      .from('schedule')
+      .update({ server_id: player.id })
+      .eq('session_id', session.id)
+      .eq('round_number', roundNumber)
+    // kolom nog niet aangemaakt (migratie niet gedraaid)? dan alleen op dit toestel
+    if (error) console.warn('Serveerder niet opgeslagen in de database:', error.message)
+  }
 
   const findMatch = (row) =>
     matches.find(
@@ -74,15 +92,12 @@ export default function RoundCard({
       {showPicker && (
         <ServerPicker
           candidates={pickerCandidates}
-          weights={serveWeights(session.id, pickerCandidates, roundNumber)}
+          weights={serveWeights(session.id, pickerCandidates, roundNumber, dbServers)}
           extra={bench[0]}
           nicknames={nicknames}
           roundLabel={title}
           autoPick={serveMode === 'auto'}
-          onPicked={(player) => {
-            setServer({ round: roundNumber, player })
-            recordServe(session.id, roundNumber, player.id)
-          }}
+          onPicked={saveServer}
           onClose={() => setShowPicker(false)}
         />
       )}

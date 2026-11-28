@@ -118,6 +118,36 @@
 @keyframes fingerpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @keyframes fingerin { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes flood { from { transform: scale(0); } to { transform: scale(1); } }
+/* scorebord-tekst (digitale lichtkrant) */
+.led {
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  text-shadow: 0 0 6px rgba(251, 191, 36, 0.85), 0 0 14px rgba(251, 146, 60, 0.45);
+}
+.led-panel {
+  background-color: #07090d;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px);
+  background-size: 5px 5px;
+  border: 2px solid #374151;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9);
+}
+/* padelballen-regen bij de uitslag */
+@keyframes ballfall {
+  0% { transform: translate(0, -40px) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--drift, 0), 110vh) rotate(var(--spin, 360deg)); opacity: 0.2; }
+}
+/* gele vilt-pluisjes van de ontplofte bal */
+@keyframes fluff {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(.4); opacity: 0; }
+}
+@keyframes hop { from { transform: translateY(0); } to { transform: translateY(-26px); } }
+@keyframes handscan { from { left: 22%; } to { left: 78%; } }
+@keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-8px) rotate(2deg); }

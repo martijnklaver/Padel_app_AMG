@@ -1,17 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import { TeamNames } from '../shared/PlayerName'
-import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard, luckyIndex, luckyPick, setLuckWeights } from './serve/common'
+import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard, luckyIndex, luckyPick, setLuckWeights, pok, BallConfetti, Led, PadelCourt } from './serve/common'
 import { ReactionGame, StopwatchGame, TapSprintGame } from './serve/SkillGames'
 import { BombGame, SnailRace, QuakeGame } from './serve/WatchGames'
 import { CardGame, SlotGame, SuitGame } from './serve/LuckGames'
-import { TargetGame, BarGame, MarbleGame, BalloonGame, DuckGame, VolcanoGame, PresentGame, DiceGame, PumpGame } from './serve/MoreGames'
+import { TargetGame, BarGame, MarbleGame, BalloonGame, BallPickGame, VolcanoGame, PresentGame, BandejaGame, PumpGame, WallBallGame } from './serve/MoreGames'
 
 // Alle manieren om de serveerder te kiezen. Serveren is een beloning:
 // bij skill-games wint de beste, bij de rest het geluk.
 const METHODS = [
   { id: 'wheel', icon: '🎡', label: 'Terug naar De Koning', desc: 'Het rad draait, de tennisbal wijst de serveerder aan.' },
-  { id: 'twister', icon: '🌀', label: 'Twister', desc: 'Het padelracket draait. Waar de kop naar wijst, die serveert.' },
+  { id: 'twister', icon: '🌀', label: 'Racket Spin', desc: 'Het padelracket draait. Waar de kop naar wijst, die serveert.' },
   { id: 'finger', icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op het scherm en niet loslaten.' },
   { id: 'reaction', icon: '⚡', label: 'Reactietest', desc: 'Tik op je vak zodra het groen wordt. De snelste serveert!' },
   { id: 'stopwatch', icon: '⏱️', label: 'Stop op 5,00', desc: 'Stop je eigen stopwatch zo dicht mogelijk bij 5 seconden.' },
@@ -23,17 +23,18 @@ const METHODS = [
   { id: 'slot', icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel: twee keer dezelfde speler wint, max 3 keer trekken.', selfStart: true },
   { id: 'suits', icon: '♠️', label: 'Kaartsoort', desc: 'Kies schoppen, harten, ruiten of klaveren. Op welke soort stopt het spel?' },
   { id: 'target', icon: '🎯', label: 'Bal in het doel' },
-  { id: 'bar', icon: '📏', label: 'Stop de balk' },
+  { id: 'bar', icon: '📏', label: 'Raak de lijn' },
   { id: 'marble', icon: '🔵', label: 'Knikkerbaan' },
-  { id: 'pump', icon: '💨', label: 'Opblazen' },
+  { id: 'pump', icon: '🥫', label: 'Ballen in de koker' },
   { id: 'balloons', icon: '🎈', label: 'Ballonnen' },
-  { id: 'ducks', icon: '🦆', label: 'Eendjes vissen' },
+  { id: 'pickup', icon: '🧺', label: 'Ballen rapen' },
   { id: 'volcano', icon: '🌋', label: 'Vulkaan' },
   { id: 'presents', icon: '🎁', label: 'Cadeautjes' },
-  { id: 'dice', icon: '🎲', label: 'Dobbelen' },
+  { id: 'bandeja', icon: '🔝', label: 'Bandeja' },
+  { id: 'wallball', icon: '🧱', label: 'Muurballen', ownCourt: true },
 ]
 
-// ─── Twister ─────────────────────────────────────────────────────────────────
+// ─── Racket Spin ─────────────────────────────────────────────────────────────────
 // Het bord staat stil; in het midden draait een padelracket. Waar de kop van
 // het racket naar wijst, die serveert.
 const SPIN_MS = 4000
@@ -297,6 +298,33 @@ const CORNERS = [
 ]
 const CORNER_CLASS = ['top-3 left-3', 'top-3 right-3 flex-row-reverse', 'bottom-3 left-3', 'bottom-3 right-3 flex-row-reverse']
 
+// Klein padelracket in de kleur van de speler, gecentreerd zodat hij om zijn
+// midden draait
+function MiniRacket({ color, size = 110 }) {
+  const holes = []
+  for (let row = -2; row <= 2; row++) {
+    for (let col = -2; col <= 2; col++) {
+      const x = 50 + col * 8 + (row % 2 ? 4 : 0)
+      const y = 34 + row * 8
+      if (((x - 50) / 19) ** 2 + ((y - 34) / 23) ** 2 <= 1) holes.push([x, y])
+    }
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" style={{ filter: `drop-shadow(0 0 10px ${color})` }}>
+      {/* hals met open driehoek */}
+      <path d="M 33 52 L 46 72 L 54 72 L 67 52 L 59 57 L 50 66 L 41 57 Z" fill="#111827" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+      {/* kop */}
+      <ellipse cx="50" cy="34" rx="27" ry="31" fill="#111827" stroke="#fff" strokeWidth="3" />
+      <ellipse cx="50" cy="34" rx="22" ry="26" fill={color} />
+      {holes.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="1.9" fill="rgba(0,0,0,.35)" />
+      ))}
+      {/* handvat */}
+      <rect x="45" y="71" width="10" height="27" rx="4" fill="#1f2937" stroke="#fff" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
 function FingerPick({ candidates, onResult }) {
   const areaRef = useRef(null)
   const [fingers, setFingers] = useState({}) // pointerKey -> { x, y, pid }
@@ -491,26 +519,25 @@ function FingerPick({ candidates, onResult }) {
               }}
             >
               <div className="relative w-[120px] h-[120px] flex items-center justify-center" style={{ animation: 'fingerin .25s ease-out' }}>
-                {/* draaiende ring */}
+                {/* gloed onder de vinger */}
                 <div
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    border: `6px solid ${color}`,
-                    borderTopColor: 'transparent',
-                    borderBottomColor: 'transparent',
-                    animation: `spin ${charging ? 0.45 : 1.4}s linear infinite`,
-                  }}
-                />
-                {/* pulserende kern */}
-                <div
-                  className="w-[78px] h-[78px] rounded-full"
+                  className="absolute w-[70px] h-[70px] rounded-full"
                   style={{
                     background: color,
-                    boxShadow: `0 0 ${charging ? 40 : 22}px ${color}`,
+                    opacity: 0.35,
+                    filter: 'blur(8px)',
                     animation: `fingerpulse ${charging ? 0.3 : 0.9}s ease-in-out infinite`,
-                    border: isWin ? '4px solid white' : 'none',
                   }}
                 />
+                {/* draaiend padelracket (de winnaar stopt met draaien) */}
+                <div
+                  className="absolute inset-0 flex items-center justify-center"
+                  style={{ animation: isWin ? 'none' : `spin ${charging ? 0.45 : 1.6}s linear infinite` }}
+                >
+                  <div style={{ animation: `fingerpulse ${charging ? 0.3 : 0.9}s ease-in-out infinite` }}>
+                    <MiniRacket color={color} />
+                  </div>
+                </div>
                 <span className="absolute -bottom-6 text-xs font-bold bg-black/50 px-1.5 rounded whitespace-nowrap">{name}</span>
               </div>
             </div>
@@ -551,9 +578,16 @@ function MatchTeam({ team, candidates, nicknames }) {
 }
 
 function MatchUp({ candidates, nicknames, label }) {
+  const team = (ps) => ps.map((p) => p.name).join(' / ')
   return (
-    <div className="w-full rounded-2xl bg-white/5 border border-white/10 p-4">
-      {label && <p className="text-xs uppercase tracking-widest text-white/50 mb-3 text-center">{label}</p>}
+    <div className="w-full rounded-2xl led-panel p-4">
+      {label && <Led as="p" className="text-xs mb-2 text-center block">{label}</Led>}
+      {/* lichtkrant met de teams */}
+      <div className="flex items-center justify-center gap-2 mb-3 text-sm">
+        <Led className="text-right flex-1 min-w-0 truncate">{team(candidates.slice(0, 2))}</Led>
+        <span className="text-white/40 font-bold">vs</span>
+        <Led className="text-left flex-1 min-w-0 truncate">{team(candidates.slice(2, 4))}</Led>
+      </div>
       <div className="flex items-center gap-2">
         <MatchTeam team={candidates.slice(0, 2)} candidates={candidates} nicknames={nicknames} />
         <span className="text-white/40 font-bold shrink-0">vs</span>
@@ -582,10 +616,11 @@ const GAMES = {
   marble: MarbleGame,
   pump: PumpGame,
   balloons: BalloonGame,
-  ducks: DuckGame,
+  pickup: BallPickGame,
   volcano: VolcanoGame,
   presents: PresentGame,
-  dice: DiceGame,
+  bandeja: BandejaGame,
+  wallball: WallBallGame,
 }
 
 export default function ServerPicker({ candidates, extra, nicknames, roundLabel, weights, autoPick = false, onPicked, onClose }) {
@@ -618,7 +653,10 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
     decided.current = true
     // Fanfare + stem + tril meteen bij de uitslag; het uitslagscherm volgt na
     // een korte pauze zodat je de eindstand van de game nog even ziet.
-    fanfare()
+    // pok-pok (bal op racket) en dan de fanfare
+    pok()
+    pok(140)
+    setTimeout(fanfare, 300)
     announce(callName(p))
     navigator.vibrate?.([100, 50, 100, 50, 300])
     onPicked(p)
@@ -682,9 +720,14 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
         >
           {stage === 'playing' || stage === 'menu' ? '←' : '×'}
         </button>
-        <h2 className="font-bold text-lg">
-          {stage === 'playing' && meta ? `${meta.icon} ${meta.label}` : 'Wie serveert?'}
-        </h2>
+        {stage === 'playing' && meta ? (
+          <h2 className="led-panel rounded-lg px-3 py-1 text-base">
+            <span className="mr-1.5">{meta.icon}</span>
+            <Led>{meta.label}</Led>
+          </h2>
+        ) : (
+          <h2 className="font-bold text-lg">Wie serveert?</h2>
+        )}
         {Game ? (
           <button onClick={direct} className="h-11 px-3 -mr-2 text-sm font-semibold text-white/70">
             Overslaan ⏩
@@ -694,9 +737,14 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
         )}
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-4 pb-6 overflow-y-auto">
+      <div className="relative flex-1 flex flex-col items-center justify-center px-4 pb-6 overflow-y-auto">
+        {/* subtiele padelbaan als achtergrond tijdens een spel */}
+        {stage === 'playing' && Game && !meta?.ownCourt && (
+          <PadelCourt className="absolute inset-x-2 top-0 bottom-3 pointer-events-none" style={{ opacity: 0.75 }} />
+        )}
         {stage === 'result' && result ? (
           <div className="flex flex-col items-center gap-4 text-center">
+            <BallConfetti />
             <div className="rounded-full ring-4 ring-primary ring-offset-4 ring-offset-gray-900 animate-bounce">
               <PlayerAvatar player={result} size={120} />
             </div>
@@ -715,7 +763,9 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
             </div>
           </div>
         ) : Game ? (
-          <Game key={runId} candidates={candidates} extra={extra} onResult={handleResult} />
+          <div className="relative z-10 w-full flex flex-col items-center">
+            <Game key={runId} candidates={candidates} extra={extra} onResult={handleResult} />
+          </div>
         ) : stage === 'menu' ? (
           <div className="w-full max-w-sm flex flex-col gap-3">
             <p className="text-sm text-white/60 text-center">Kies een spel</p>

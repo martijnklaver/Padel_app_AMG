@@ -166,7 +166,7 @@ export function StopwatchGame({ candidates, onResult }) {
   return (
     <div className="flex flex-col items-center gap-4 w-full">
       <p className="text-2xl font-extrabold h-8 text-center">{label}</p>
-      <p className="text-5xl font-mono font-bold tabular-nums h-14">
+      <p className="led led-panel rounded-xl px-4 text-5xl tabular-nums h-16 flex items-center">
         {running ? (now < VISIBLE_MS ? formatSec(now) : '?,??') : allDone ? '' : '0,00'}
       </p>
       <TouchZones
@@ -238,7 +238,7 @@ export function TapSprintGame({ candidates, onResult }) {
 
   return (
     <div className="flex flex-col items-center gap-4 w-full">
-      <p className="text-3xl font-extrabold h-10">{running ? formatSec(left, 1) : label}</p>
+      <p className="led led-panel rounded-xl px-4 text-3xl h-12 flex items-center">{running ? formatSec(left, 1) : label || '…'}</p>
       <TouchZones
         candidates={candidates}
         onTap={tap}
