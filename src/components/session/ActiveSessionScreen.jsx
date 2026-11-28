@@ -343,14 +343,6 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
         />
       )}
 
-      {/* Serveerder kiezen: met minigames of automatisch */}
-      {currentRound && (
-        <div className="mb-3">
-          <p className="text-xs text-gray-500 mb-1.5">Wie serveert er per ronde?</p>
-          <ServeModeToggle value={serveMode} onChange={changeServeMode} />
-        </div>
-      )}
-
       {/* Huidige ronde */}
       {currentRows.length > 0 && (
         <RoundCard
@@ -415,6 +407,14 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
           </button>
         )}
       </div>
+
+      {/* Serveerder kiezen: met minigames of automatisch (klein, onderaan) */}
+      {currentRound && (
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="text-xs text-gray-400">Wie serveert er?</span>
+          <ServeModeToggle value={serveMode} onChange={changeServeMode} compact />
+        </div>
+      )}
 
       {/* Dialogen */}
       {showStop && (

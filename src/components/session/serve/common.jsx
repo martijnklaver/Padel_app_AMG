@@ -255,19 +255,20 @@ export function setServeMode(sessionId, mode) {
 }
 
 // Keuzeschakelaar die zowel bij een nieuwe sessie als tijdens de sessie wordt gebruikt
-export function ServeModeToggle({ value, onChange, dark = false }) {
+// compact: kleine variant (tijdens een sessie onderaan de pagina)
+export function ServeModeToggle({ value, onChange, dark = false, compact = false }) {
   const opts = [
     { id: 'games', label: '🎮 Met minigames' },
     { id: 'auto', label: '⚡ Automatisch' },
   ]
   return (
-    <div className={`flex rounded-xl p-1 gap-1 ${dark ? 'bg-white/10' : 'bg-gray-100'}`}>
+    <div className={`flex gap-1 ${compact ? 'rounded-lg p-0.5' : 'rounded-xl p-1'} ${dark ? 'bg-white/10' : 'bg-gray-100'}`}>
       {opts.map((o) => (
         <button
           key={o.id}
           type="button"
           onClick={() => onChange(o.id)}
-          className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${
+          className={`${compact ? 'px-2.5 py-1 rounded-md text-xs' : 'flex-1 py-2 rounded-lg text-sm'} font-semibold transition-colors ${
             value === o.id
               ? 'bg-primary text-white shadow-sm'
               : dark
