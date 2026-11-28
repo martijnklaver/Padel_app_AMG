@@ -191,6 +191,8 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
   }, [session.id, fetchData])
 
   const [savedToast, setSavedToast] = useState(null)
+  // Telt op na elke opgeslagen score: de rondekaart opent dan meteen 'Wie serveert?'
+  const [pickerSignal, setPickerSignal] = useState(0)
   const toastTimer = useRef(null)
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
@@ -201,6 +203,7 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
     setSavedToast('✓ Score opgeslagen — aanpassen kan via ✏️')
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setSavedToast(null), 3000)
+    setPickerSignal((n) => n + 1)
   }, [fetchData, recalcCurrentRound])
 
   const handleStop = async () => {
@@ -305,6 +308,7 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
           nicknames={nicknames}
           onScoreSaved={handleScoreSaved}
           onEdit={(match, row) => setEditData({ match, row })}
+          openPickerSignal={pickerSignal}
         />
       )}
 

@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react'
 import PointsScoreInput from './PointsScoreInput'
+import ServerPicker from './ServerPicker'
 import GamesScoreInput from './GamesScoreInput'
 import GamesSetsScoreInput from './GamesSetsScoreInput'
 import PlayerAvatar from '../shared/PlayerAvatar'
@@ -15,7 +17,17 @@ export default function RoundCard({
   onScoreSaved,
   onEdit,
   muted,
+  openPickerSignal,
 }) {
+  const [showPicker, setShowPicker] = useState(false)
+  // Na een opgeslagen score meteen het startscherm voor de nieuwe ronde tonen
+  useEffect(() => {
+    if (openPickerSignal) setShowPicker(true)
+  }, [openPickerSignal])
+  // Gekozen serveerder per ronde (alleen lokaal, voor deze ronde)
+  const [server, setServer] = useState(null) // { round, player }
+  const roundNumber = scheduleRows[0]?.round_number
+  const currentServer = server?.round === roundNumber ? server.player : null
 
   const findMatch = (row) =>
     matches.find(
@@ -40,7 +52,29 @@ export default function RoundCard({
 
   return (
     <div className={`card ${muted ? 'bg-gray-50 border-gray-200' : 'bg-orange-50 border-orange-200'}`}>
-      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">{title}</p>
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{title}</p>
+        {!muted && scheduleRows.length > 0 && (
+          <button
+            onClick={() => setShowPicker(true)}
+            className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-orange-200 text-primary"
+          >
+            {currentServer ? `🎾 Serveert: ${currentServer.name}` : '🎾 Wie serveert?'}
+          </button>
+        )}
+      </div>
+
+      {showPicker && (
+        <ServerPicker
+          candidates={[scheduleRows[0].team1_p1, scheduleRows[0].team1_p2, scheduleRows[0].team2_p1, scheduleRows[0].team2_p2]
+            .map((id) => players.find((p) => p.id === id))
+            .filter(Boolean)}
+          nicknames={nicknames}
+          roundLabel={title}
+          onPicked={(player) => setServer({ round: roundNumber, player })}
+          onClose={() => setShowPicker(false)}
+        />
+      )}
 
       {scheduleRows.map((row) => {
         const match = findMatch(row)

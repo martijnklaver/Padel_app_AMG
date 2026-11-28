@@ -1,6 +1,7 @@
-import { PlayerName } from '../shared/PlayerName'
 
-export default function PopperSection({ playerIds, players, nicknames, counts, onChange }) {
+export default function PopperSection({ playerIds, players, counts, onChange }) {
+  // Alleen de echte naam: de bijnamen staan al bij de score erboven
+  const playerName = (id) => players.find((p) => p.id === id)?.name || '?'
 
   const adjust = (id, delta) =>
     onChange({ ...counts, [id]: Math.max(0, (counts[id] || 0) + delta) })
@@ -14,7 +15,7 @@ export default function PopperSection({ playerIds, players, nicknames, counts, o
       <div className="grid grid-cols-2 grid-rows-2 grid-flow-col gap-x-2 gap-y-1.5">
         {playerIds.map(id => (
           <div key={id} className="flex items-center gap-1.5 min-w-0">
-            <PlayerName id={id} players={players} nicknames={nicknames} align="left" truncate className="flex-1 text-xs text-gray-600" />
+            <span className="flex-1 min-w-0 truncate text-xs text-gray-600">{playerName(id)}</span>
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"

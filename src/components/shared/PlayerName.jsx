@@ -1,5 +1,5 @@
 // Toont de echte naam van een speler, met de sessie-bijnaam klein eronder
-// ("a.k.a. …"). Zo zie je tijdens het spelen meteen wie er aan de beurt is,
+// tussen aanhalingstekens. Zo zie je tijdens het spelen meteen wie er aan de beurt is,
 // terwijl de bijnamen er nog steeds bij staan.
 
 export function getNickname(id, players, nicknames) {
@@ -20,7 +20,7 @@ export function PlayerName({ id, players, nicknames, className = '', align = 'ce
       <span className={`leading-tight ${wrap}`}>{name}</span>
       {nick && (
         <span className={`text-xs font-normal italic text-gray-400 leading-tight ${wrap}`}>
-          a.k.a. {nick}
+          "{nick}"
         </span>
       )}
     </span>
