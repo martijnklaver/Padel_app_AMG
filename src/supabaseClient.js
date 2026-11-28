@@ -222,3 +222,9 @@ export async function saveMatchPoppers(matchId, sessionId, matchRow, counts) {
     if (insErr) console.error('[poppers] insert error:', insErr)
   }
 }
+
+// De database staat geen dubbele wedstrijd toe (unieke index op sessie +
+// ronde + koppel van team 1). Postgres geeft dan foutcode 23505.
+export function isDuplicateMatch(error) {
+  return error?.code === '23505'
+}

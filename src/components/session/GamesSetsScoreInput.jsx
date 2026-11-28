@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase, saveMatchPoppers } from '../../supabaseClient'
+import { supabase, saveMatchPoppers, isDuplicateMatch } from '../../supabaseClient'
 import PopperSection from './PopperSection'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import { TeamNames } from '../shared/PlayerName'
@@ -47,6 +47,11 @@ export default function GamesSetsScoreInput({ scheduleRow, session, players, nic
       await saveMatchPoppers(match.id, session.id, scheduleRow, poppers)
       onSaved()
     } catch (e) {
+      if (isDuplicateMatch(e)) {
+        // Al ingevoerd (bv. op een ander toestel): stand verversen, niets dubbel opslaan
+        onSaved({ duplicate: true })
+        return
+      }
       setError(e.message)
       setSaving(false)
     }

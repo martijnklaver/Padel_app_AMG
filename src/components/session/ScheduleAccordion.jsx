@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase, saveMatchPoppers } from '../../supabaseClient'
+import { supabase, saveMatchPoppers, isDuplicateMatch } from '../../supabaseClient'
 import PopperSection from './PopperSection'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import SetsEditor from './SetsEditor'
@@ -63,6 +63,9 @@ function ScoreRow({ row, session, players, nicknames, onSaved }) {
       await supabase.from('schedule').update({ is_completed: true }).eq('id', row.id)
       await saveMatchPoppers(match.id, session.id, row, poppers)
       onSaved()
+    } else if (isDuplicateMatch(mErr)) {
+      // Al ingevoerd (bv. op een ander toestel): alleen de stand verversen
+      onSaved({ duplicate: true })
     }
     setSaving(false)
   }
@@ -511,7 +514,7 @@ export default function ScheduleAccordion({ schedule, matches, players, session,
                               session={session}
                               players={players}
                               nicknames={nicknames}
-                              onSaved={() => { setEditingMatchId(null); onScoreSaved() }}
+                              onSaved={() => { setEditingMatchId(null); onScoreSaved({ quiet: true }) }}
                               onCancel={() => setEditingMatchId(null)}
                             />
                           )}

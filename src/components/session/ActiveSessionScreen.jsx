@@ -196,14 +196,40 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
   const toastTimer = useRef(null)
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  const handleScoreSaved = useCallback(async () => {
+  const showToast = (text, ms = 3000) => {
+    setSavedToast(text)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setSavedToast(null), ms)
+  }
+
+  // opts.duplicate: wedstrijd was al ingevoerd (ander toestel) → alleen verversen
+  // opts.quiet: bestaand potje aangepast → verversen zonder 'Wie serveert?'
+  const handleScoreSaved = useCallback(async (opts = {}) => {
     const freshSch = await fetchData()
     await recalcCurrentRound(freshSch)
+    if (opts.duplicate) {
+      showToast('Deze wedstrijd was al ingevoerd — de stand is bijgewerkt', 4500)
+      return
+    }
+    if (opts.quiet) return
     // Korte bevestiging zodat duidelijk is dat de score is opgeslagen
-    setSavedToast('✓ Score opgeslagen — aanpassen kan via ✏️')
-    clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setSavedToast(null), 3000)
+    showToast('✓ Score opgeslagen — aanpassen kan via ✏️')
     setPickerSignal((n) => n + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchData, recalcCurrentRound])
+
+  // Telefoon die uit de slaapstand komt of terug naar de app schakelt: direct
+  // de nieuwste stand ophalen, zodat er niet op een oude stand wordt ingevoerd.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchData().then(recalcCurrentRound)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [fetchData, recalcCurrentRound])
 
   const handleStop = async () => {
