@@ -1,7 +1,7 @@
 // Geluks-games: kaarten, gokkast en muntjes.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, beep, primeAudio, sleep, useGameGuard } from './common'
+import { COLORS, beep, primeAudio, shuffle, sleep, useGameGuard } from './common'
 
 
 // ─── 🃏 Vier kaarten ─────────────────────────────────────────────────────────
@@ -12,7 +12,7 @@ export function CardGame({ candidates, onResult }) {
   const [flipped, setFlipped] = useState(false)
   const [ballIdx] = useState(() => Math.floor(Math.random() * candidates.length))
   // willekeurige volgorde wie als eerste een kaart mag kiezen
-  const [order] = useState(() => [...candidates].sort(() => Math.random() - 0.5))
+  const [order] = useState(() => shuffle(candidates))
   const { alive, begin } = useGameGuard()
 
   const turn = order.find((c) => !Object.values(owners).some((o) => o.id === c.id))
@@ -111,7 +111,7 @@ function Lever({ disabled, onPull }) {
     if (disabled) return
     e.preventDefault()
     primeAudio()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
+    try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* niet kritiek */ }
     startY.current = e.clientY
     setDragging(true)
     setHint(false)
@@ -306,7 +306,7 @@ function buildStrip(own, length) {
   for (const suit of SUITS) for (const rank of RANKS) deck.push({ suit, rank })
   const strip = []
   while (strip.length < length) {
-    const shuffled = [...deck].sort(() => Math.random() - 0.5).filter((c) => own[c.suit.id])
+    const shuffled = shuffle(deck).filter((c) => own[c.suit.id])
     strip.push(...shuffled)
   }
   return strip.slice(0, length)
@@ -315,6 +315,7 @@ function buildStrip(own, length) {
 const CARD_SIZES = {
   md: { box: 'w-16 h-24', corner: 'text-sm', center: 'text-4xl' },
   lg: { box: 'w-44 h-64', corner: 'text-2xl', center: 'text-8xl' },
+  pile: { box: 'w-28 h-40', corner: 'text-lg', center: 'text-6xl' },
 }
 
 function PlayingCard({ card, size = 'md', highlight, dim }) {
@@ -346,23 +347,34 @@ function PlayingCard({ card, size = 'md', highlight, dim }) {
   )
 }
 
-// Het kaartspel schuift als een lange rij onder een markering door, eerst
-// razendsnel en dan steeds langzamer, tot één kaart onder de markering stopt.
-const STRIP_LEN = 52
-const STOP_AT = 44 // index van de kaart die onder de markering eindigt
-const CARD_W = 64
-const STEP = CARD_W + 8
-const DECK_MS = 4800
+// Het kaartspel wordt kaart voor kaart omgeflapt: van de stapel (dicht) naar
+// de aflegstapel (open). Eerst razendsnel, dan steeds langzamer; de laatste
+// omgedraaide kaart bepaalt welke soort wint.
+const FLIPS = 45 // aantal kaarten dat wordt omgedraaid (de laatste wint)
+
+// wachttijd vóór kaart k: begint op ~25 ms en loopt op naar ~345 ms (totaal ±4,3 s)
+const flipDelay = (k) => 25 + 320 * (k / (FLIPS - 1)) ** 3.5
+
+function CardBack({ style }) {
+  return (
+    <div
+      className="absolute inset-0 rounded-xl border-4 border-white"
+      style={{
+        background: 'repeating-linear-gradient(45deg, #1e3a8a 0 6px, #1d4ed8 6px 12px)',
+        boxShadow: '0 2px 6px rgba(0,0,0,.5)',
+        ...style,
+      }}
+    />
+  )
+}
 
 export function SuitGame({ candidates, onResult }) {
-  const [order] = useState(() => [...candidates].sort(() => Math.random() - 0.5))
+  const [order] = useState(() => shuffle(candidates))
   const [owners, setOwners] = useState({}) // suitId -> player
-  const [strip, setStrip] = useState(null)
-  const [offset, setOffset] = useState(0)
-  const [rolling, setRolling] = useState(false)
+  const [cards, setCards] = useState(null)
+  const [shown, setShown] = useState(0) // aantal omgedraaide kaarten
   const [final, setFinal] = useState(false)
-  const viewRef = useRef(null)
-  const railRef = useRef(null)
+  const [tilts] = useState(() => Array.from({ length: FLIPS }, () => (Math.random() - 0.5) * 14))
   const { begin } = useGameGuard()
 
   const taken = Object.values(owners)
@@ -370,37 +382,21 @@ export function SuitGame({ candidates, onResult }) {
 
   const runDeck = async (own) => {
     const stale = begin()
-    const cards = buildStrip(own, STRIP_LEN)
-    setStrip(cards)
-    setOffset(0)
-    await sleep(350) // eerst de rij op de beginpositie tonen
-    if (stale()) return
-    const W = viewRef.current.clientWidth
-    // eindig met een willekeurig punt binnen de winnende kaart onder de markering
-    const jitter = (Math.random() - 0.5) * (CARD_W - 16)
-    setRolling(true)
-    setOffset(STOP_AT * STEP + CARD_W / 2 - W / 2 + jitter)
-
-    // tikje bij elke kaart die onder de markering doorgaat
-    let last = -1
-    const t0 = performance.now()
-    const tick = () => {
-      if (stale() || !railRef.current) return
-      const x = -new DOMMatrix(getComputedStyle(railRef.current).transform).m41
-      const idx = Math.floor((x + W / 2) / STEP)
-      if (idx !== last) {
-        last = idx
-        beep(900 + Math.random() * 300, 20, 'triangle', 0.05)
-      }
-      if (performance.now() - t0 < DECK_MS + 100) requestAnimationFrame(tick)
+    const deck = buildStrip(own, FLIPS)
+    setCards(deck)
+    setShown(0)
+    await sleep(450) // eerst de dichte stapel tonen
+    for (let k = 0; k < FLIPS; k++) {
+      await sleep(flipDelay(k))
+      if (stale()) return
+      setShown(k + 1)
+      beep(900 + Math.random() * 300, 18, 'triangle', 0.05)
     }
-    requestAnimationFrame(tick)
-
-    await sleep(DECK_MS + 150)
+    await sleep(250)
     if (stale()) return
     setFinal(true)
     beep(1047, 220, 'square', 0.08)
-    const c = cards[STOP_AT]
+    const c = deck[FLIPS - 1]
     await sleep(1100)
     if (!stale()) onResult(own[c.suit.id], `Het werd ${c.suit.name} ${c.rank[1]}!`)
   }
@@ -414,8 +410,12 @@ export function SuitGame({ candidates, onResult }) {
   }
 
   const picking = !!turn
-  const finalCard = final && strip ? strip[STOP_AT] : null
+  const top = cards && shown > 0 ? cards[shown - 1] : null
+  const finalCard = final ? top : null
   const winnerSuit = finalCard?.suit.id
+  const remaining = cards ? FLIPS - shown : 0
+  // flip-snelheid volgt het tempo: snel in het begin, rustig aan het eind
+  const flipMs = Math.min(260, Math.max(70, flipDelay(Math.max(shown - 1, 0)) * 0.8))
 
   return (
     <div className="flex flex-col items-center gap-5 w-full">
@@ -424,36 +424,41 @@ export function SuitGame({ candidates, onResult }) {
           ? `${turn.name}, kies een soort!`
           : finalCard
           ? `${finalCard.suit.sym} ${owners[finalCard.suit.id]?.name}!`
-          : 'Het kaartspel wordt doorlopen…'}
+          : 'De kaarten worden omgedraaid…'}
       </p>
 
-      {strip && !picking && (
-        <div ref={viewRef} className="relative w-[calc(100%+2rem)] -mx-4 overflow-hidden py-6">
-          {/* markering */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-0 z-10 w-0 h-0"
-            style={{ borderLeft: '10px solid transparent', borderRight: '10px solid transparent', borderTop: '16px solid #EF7D2D' }} />
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-0 z-10 w-0 h-0"
-            style={{ borderLeft: '10px solid transparent', borderRight: '10px solid transparent', borderBottom: '16px solid #EF7D2D' }} />
-          {!final && <div className="absolute left-1/2 top-4 bottom-4 w-0.5 -translate-x-1/2 bg-primary/60 z-10" />}
-          {/* zachte randen links en rechts */}
-          <div className="absolute inset-y-0 left-0 w-10 z-10 bg-gradient-to-r from-gray-900 to-transparent" />
-          <div className="absolute inset-y-0 right-0 w-10 z-10 bg-gradient-to-l from-gray-900 to-transparent" />
-          <div
-            ref={railRef}
-            className="flex gap-2 px-0"
-            style={{
-              transform: `translateX(${-offset}px)`,
-              transition: rolling ? `transform ${DECK_MS}ms cubic-bezier(0.08, 0.7, 0.12, 1)` : 'none',
-            }}
-          >
-            {strip.map((card, i) => (
-              <PlayingCard
-                key={i}
-                card={card}
-                highlight={final && i === STOP_AT}
-                dim={final && i !== STOP_AT}
-              />
-            ))}
+      {cards && !picking && (
+        <div className="flex items-center justify-center gap-6 h-48 w-full" style={{ perspective: 800 }}>
+          {/* dichte stapel: wordt zichtbaar dunner */}
+          <div className="relative w-28 h-40" style={{ opacity: final ? 0.35 : 1, transition: 'opacity .3s' }}>
+            {remaining > 0 &&
+              Array.from({ length: Math.min(6, Math.ceil(remaining / 8)) }).map((_, i) => (
+                <CardBack key={i} style={{ transform: `translate(${-i * 2}px, ${-i * 2}px)` }} />
+              ))}
+            {remaining === 0 && <div className="absolute inset-0 rounded-xl border-2 border-dashed border-white/20" />}
+          </div>
+
+          {/* aflegstapel: de vorige kaarten liggen er scheef onder */}
+          <div className="relative w-28 h-40">
+            {shown === 0 && <div className="absolute inset-0 rounded-xl border-2 border-dashed border-white/20" />}
+            {cards.slice(Math.max(0, shown - 3), shown).map((card, j, arr) => {
+              const i = shown - arr.length + j
+              const isTop = i === shown - 1
+              return (
+                <div
+                  key={i}
+                  className="absolute inset-0"
+                  style={{
+                    transform: `rotate(${isTop ? 0 : tilts[i]}deg)`,
+                    animation: isTop ? `deckflip ${flipMs}ms ease-out` : 'none',
+                    transformOrigin: 'left center',
+                    zIndex: j,
+                  }}
+                >
+                  <PlayingCard card={card} size="pile" highlight={final && isTop} />
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
@@ -463,6 +468,7 @@ export function SuitGame({ candidates, onResult }) {
           const owner = owners[suit.id]
           const ownerIdx = owner ? candidates.findIndex((c) => c.id === owner.id) : -1
           const isWinner = winnerSuit === suit.id
+          const isShowing = !final && top?.suit.id === suit.id
           return (
             <button
               key={suit.id}
@@ -473,6 +479,7 @@ export function SuitGame({ candidates, onResult }) {
               } ${winnerSuit && !isWinner ? 'opacity-30' : ''}`}
               style={{
                 color: suit.red ? '#dc2626' : '#111827',
+                transform: isShowing ? 'scale(1.08)' : 'none',
                 boxShadow: isWinner
                   ? '0 0 0 4px #EF7D2D'
                   : owner

@@ -132,7 +132,7 @@ export default function PerformanceChart({ players, sessions, matches, scoreMode
             activePlayers.has(player.id) ? (
               <Line
                 key={player.id}
-                type="linear"
+                type="monotone"
                 dataKey={player.id}
                 name={player.name}
                 stroke={COLORS[i % COLORS.length]}

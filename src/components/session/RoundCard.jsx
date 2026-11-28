@@ -18,6 +18,7 @@ export default function RoundCard({
   onEdit,
   muted,
   openPickerSignal,
+  serveMode = 'games',
 }) {
   const [showPicker, setShowPicker] = useState(false)
   // Na een opgeslagen score meteen het startscherm voor de nieuwe ronde tonen
@@ -69,8 +70,10 @@ export default function RoundCard({
           candidates={[scheduleRows[0].team1_p1, scheduleRows[0].team1_p2, scheduleRows[0].team2_p1, scheduleRows[0].team2_p2]
             .map((id) => players.find((p) => p.id === id))
             .filter(Boolean)}
+          extra={bench[0]}
           nicknames={nicknames}
           roundLabel={title}
+          autoPick={serveMode === 'auto'}
           onPicked={(player) => setServer({ round: roundNumber, player })}
           onClose={() => setShowPicker(false)}
         />

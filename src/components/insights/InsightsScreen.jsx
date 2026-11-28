@@ -62,8 +62,9 @@ export default function InsightsScreen({ players, onBack }) {
   const [loading, setLoading] = useState(true)
   const [sessionLimit, setSessionLimit] = useState(null)
   const [scoreModeFilter, setScoreModeFilter] = useState(null)
-  const [onlyComplete, setOnlyComplete] = useState(false)
-  const [sessionTypeFilter, setSessionTypeFilter] = useState(null)
+  // Standaard: alle periodes en modi, 5-spelersessies, alleen volledige sessies
+  const [onlyComplete, setOnlyComplete] = useState(true)
+  const [sessionTypeFilter, setSessionTypeFilter] = useState(5)
   const [showMoreFilters, setShowMoreFilters] = useState(false)
   const extraFilterCount = [scoreModeFilter, sessionTypeFilter, onlyComplete].filter(Boolean).length
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase, saveMatchPoppers, isDuplicateMatch } from '../../supabaseClient'
 import PopperSection from './PopperSection'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { primeAudio } from './serve/common'
 import { TeamNames } from '../shared/PlayerName'
 import SetsEditor from './SetsEditor'
 
@@ -16,6 +17,7 @@ export default function GamesSetsScoreInput({ scheduleRow, session, players, nic
   const matchPlayerIds = [scheduleRow.team1_p1, scheduleRow.team1_p2, scheduleRow.team2_p1, scheduleRow.team2_p2]
 
   const handleSave = async () => {
+    primeAudio() // iOS: geluid mag alleen starten vanuit een tik
     if (!result || saving) return
     setSaving(true)
     setError(null)

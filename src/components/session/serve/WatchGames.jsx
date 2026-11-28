@@ -1,7 +1,7 @@
 // Kijk-games: niemand hoeft iets aan te raken, gewoon genieten.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, beep, boom, pick, sleep, useGameGuard } from './common'
+import { COLORS, beep, boom, pick, shuffle, sleep, useGameGuard } from './common'
 
 
 // ─── 💣 Bom ──────────────────────────────────────────────────────────────────
@@ -326,7 +326,7 @@ export function QuakeGame({ candidates, onResult }) {
       setShaking(true)
       navigator.vibrate?.([200, 100, 200, 100, 400])
       const w = pick(candidates)
-      const losers = candidates.filter((c) => c.id !== w.id).sort(() => Math.random() - 0.5)
+      const losers = shuffle(candidates.filter((c) => c.id !== w.id))
       await sleep(1600)
       for (const l of losers) {
         if (stale()) return

@@ -7,6 +7,17 @@ import { useEffect, useRef } from 'react'
 export const COLORS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9']
 
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+// Eerlijk schudden (Fisher-Yates). Let op: sort(() => Math.random() - 0.5)
+// is níet eerlijk en bevoordeelt bepaalde posities.
+export function shuffle(arr) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export const formatSec = (ms, digits = 2) =>
@@ -79,21 +90,83 @@ export function boom() {
   src.start(t)
 }
 
-// Superenthousiaste omroeper (hoge, snelle stem)
-export function announce(nickname) {
+// ─── Omroeper ────────────────────────────────────────────────────────────────
+// Bekende Nederlandse mannenstemmen per platform (iOS/macOS: Xander,
+// Windows/Edge: Maarten/Frank, Android/Chrome: varianten met 'male').
+const MALE_HINTS = ['xander', 'maarten', 'frank', 'guus', 'arnaud', 'bram', 'daan', 'male', 'man', 'nl-nl-x-bmh', 'nl-nl-x-dma', 'nl-nl-x-lfc']
+const FEMALE_HINTS = ['claire', 'colette', 'fenna', 'ellen', 'female', 'vrouw']
+// Natuurlijker klinkende (neurale) stemmen hebben vaak een van deze woorden in de naam
+const QUALITY_HINTS = ['natural', 'online', 'neural', 'enhanced', 'premium', 'siri']
+
+function pickDutchMaleVoice(voices) {
+  const dutch = voices.filter((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('nl'))
+  if (dutch.length === 0) return null
+  const score = (v) => {
+    const n = `${v.name} ${v.voiceURI}`.toLowerCase()
+    let sc = 0
+    if (MALE_HINTS.some((h) => n.includes(h))) sc += 10
+    if (FEMALE_HINTS.some((h) => n.includes(h))) sc -= 10
+    if (QUALITY_HINTS.some((h) => n.includes(h))) sc += 3
+    if (v.lang?.toLowerCase().includes('nl-nl')) sc += 1 // liever Nederlands dan Vlaams
+    return sc
+  }
+  return [...dutch].sort((x, y) => score(y) - score(x))[0]
+}
+
+// Stemmenlijst laadt in veel browsers pas later (leeg bij de eerste aanroep).
+// Daarom bijhouden zodra hij binnenkomt, en bij het omroepen even wachten.
+let cachedVoices = []
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return []
+  const v = window.speechSynthesis.getVoices()
+  if (v.length) cachedVoices = v
+  return cachedVoices
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  loadVoices()
+  window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices)
+}
+function waitForVoices(ms = 1200) {
+  if (loadVoices().length) return Promise.resolve(cachedVoices)
+  return new Promise((resolve) => {
+    const done = () => resolve(loadVoices())
+    window.speechSynthesis.addEventListener?.('voiceschanged', done, { once: true })
+    setTimeout(done, ms)
+  })
+}
+
+// Is er op dit toestel een Nederlandse stem? (anders leest een Engelse stem het voor)
+export function hasDutchVoice() {
+  return loadVoices().some((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('nl'))
+}
+
+// "<bijnaam> serveert, gefeliciteerd!" — enthousiaste Nederlandse mannenstem.
+// Twee zinnen met elk een eigen intonatie: de naam met nadruk, daarna de felicitatie
+// hoger en uitbundiger.
+export async function announce(nickname) {
   if (!('speechSynthesis' in window)) return
   const synth = window.speechSynthesis
   synth.cancel()
-  const text = `${nickname} serveert, gefeliciteerd!`
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'nl-NL'
-  u.pitch = 1.5
-  u.rate = 1.12
-  u.volume = 1
-  const voice = synth.getVoices().find((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('nl'))
-  if (voice) u.voice = voice
+  const voices = await waitForVoices()
+  const voice = pickDutchMaleVoice(voices)
+  const isMale = !!voice && MALE_HINTS.some((h) => `${voice.name} ${voice.voiceURI}`.toLowerCase().includes(h))
+  // basistoon: mannenstem normaal, anders iets lager zodat het mannelijker klinkt
+  const base = isMale ? 1.0 : 0.8
+
+  const say = (text, { pitch, rate }) => {
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = voice?.lang || 'nl-NL'
+    if (voice) u.voice = voice
+    u.pitch = Math.min(2, pitch)
+    u.rate = rate
+    u.volume = 1
+    synth.speak(u)
+  }
   // klein moment voor de fanfare
-  setTimeout(() => synth.speak(u), 350)
+  setTimeout(() => {
+    say(`${nickname} serveert!`, { pitch: base + 0.25, rate: 0.95 })
+    say('Gefeliciteerd!!', { pitch: base + 0.45, rate: 1.05 })
+  }, 450)
 }
 
 // ─── Vakken voor multi-touch games ──────────────────────────────────────────
@@ -158,4 +231,53 @@ export function useGameGuard() {
     return () => !alive.current || gen.current !== my
   }
   return { alive, begin }
+}
+
+// ─── Instelling: minigames of automatisch kiezen ───────────────────────────
+// Per sessie bewaard op dit toestel. 'games' = minigame, 'auto' = meteen
+// willekeurig een serveerder aanwijzen.
+const serveModeKey = (sessionId) => `padel:serveMode:${sessionId}`
+
+export function getServeMode(sessionId) {
+  try {
+    return localStorage.getItem(serveModeKey(sessionId)) === 'auto' ? 'auto' : 'games'
+  } catch {
+    return 'games'
+  }
+}
+
+export function setServeMode(sessionId, mode) {
+  try {
+    localStorage.setItem(serveModeKey(sessionId), mode)
+  } catch {
+    /* opslag niet beschikbaar */
+  }
+}
+
+// Keuzeschakelaar die zowel bij een nieuwe sessie als tijdens de sessie wordt gebruikt
+export function ServeModeToggle({ value, onChange, dark = false }) {
+  const opts = [
+    { id: 'games', label: '🎮 Met minigames' },
+    { id: 'auto', label: '⚡ Automatisch' },
+  ]
+  return (
+    <div className={`flex rounded-xl p-1 gap-1 ${dark ? 'bg-white/10' : 'bg-gray-100'}`}>
+      {opts.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onChange(o.id)}
+          className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            value === o.id
+              ? 'bg-primary text-white shadow-sm'
+              : dark
+              ? 'text-white/70'
+              : 'text-gray-600'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
 }

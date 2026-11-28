@@ -135,29 +135,6 @@ export default function EndSessionScreen({ session, players, onBack, onEdit, onR
 
       <SessionPhoto sessionId={session.id} photoUrl={photoUrl} onUpdated={setPhotoUrl} />
 
-      {/* Nieuwe achievements van deze sessie */}
-      {newAchievements.length > 0 && (
-        <div className="bg-amber-50 rounded-2xl border border-amber-200 p-4 mb-6">
-          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-3">🎉 Nieuwe achievements</p>
-          <div className="flex flex-wrap gap-2">
-            {newAchievements.map((a) => (
-              <div
-                key={`${a.player_id}-${a.achievement_key}`}
-                className="flex items-start gap-2 bg-white border border-amber-200 rounded-xl px-3 py-2 max-w-full sm:max-w-xs"
-              >
-                <span className="text-xl shrink-0">{a.icon}</span>
-                <div className="leading-tight min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">
-                    {a.playerName} <span className="font-normal text-gray-500">— {a.label}</span>
-                  </p>
-                  {a.description && <p className="text-xs text-gray-500 mt-0.5">{a.description}</p>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Spelersvolgorde */}
       {session.player_order?.length === 5 && (
         <div className="card bg-gray-50 p-4 mb-6">
@@ -232,7 +209,7 @@ export default function EndSessionScreen({ session, players, onBack, onEdit, onR
 
       {/* Achievements van deze sessie */}
       {!loading && (
-        <SessionAchievements sessionId={session.id} players={players} nicknames={session.nicknames} />
+        <SessionAchievements sessionId={session.id} players={players} nicknames={session.nicknames} newAchievements={newAchievements} />
       )}
 
       {/* Poppermeister van de dag */}

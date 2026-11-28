@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import { TeamNames } from '../shared/PlayerName'
-import { COLORS, pick, primeAudio, announce, fanfare } from './serve/common'
+import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard } from './serve/common'
 import { ReactionGame, StopwatchGame, TapSprintGame } from './serve/SkillGames'
 import { BombGame, SnailRace, QuakeGame } from './serve/WatchGames'
 import { CardGame, SlotGame, SuitGame } from './serve/LuckGames'
+import { TargetGame, BarGame, MarbleGame, BalloonGame, DuckGame, VolcanoGame, PresentGame, DiceGame, PumpGame } from './serve/MoreGames'
 
 // Alle manieren om de serveerder te kiezen. Serveren is een beloning:
 // bij skill-games wint de beste, bij de rest het geluk.
 const METHODS = [
   { id: 'wheel', icon: '🎡', label: 'Terug naar De Koning', desc: 'Het rad draait, de tennisbal wijst de serveerder aan.' },
   { id: 'twister', icon: '🌀', label: 'Twister', desc: 'Het padelracket draait. Waar de kop naar wijst, die serveert.' },
-  { id: 'finger', icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op zijn eigen vak en niet loslaten.' },
+  { id: 'finger', icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op het scherm en niet loslaten.' },
   { id: 'reaction', icon: '⚡', label: 'Reactietest', desc: 'Tik op je vak zodra het groen wordt. De snelste serveert!' },
   { id: 'stopwatch', icon: '⏱️', label: 'Stop op 5,00', desc: 'Stop je eigen stopwatch zo dicht mogelijk bij 5 seconden.' },
   { id: 'tapsprint', icon: '👆', label: 'Tik-sprint', desc: 'Tik 3 seconden zo vaak mogelijk op je vak.' },
@@ -21,6 +22,15 @@ const METHODS = [
   { id: 'cards', icon: '🃏', label: 'Vier kaarten', desc: 'Kies om de beurt een kaart. Wie de 🎾 heeft, serveert.' },
   { id: 'slot', icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel! De middelste rol wint, drie dezelfde is jackpot!', selfStart: true },
   { id: 'suits', icon: '♠️', label: 'Kaartsoort', desc: 'Kies schoppen, harten, ruiten of klaveren. Op welke soort stopt het spel?' },
+  { id: 'target', icon: '🎯', label: 'Bal in het doel' },
+  { id: 'bar', icon: '📏', label: 'Stop de balk' },
+  { id: 'marble', icon: '🔵', label: 'Knikkerbaan' },
+  { id: 'pump', icon: '💨', label: 'Opblazen' },
+  { id: 'balloons', icon: '🎈', label: 'Ballonnen' },
+  { id: 'ducks', icon: '🦆', label: 'Eendjes vissen' },
+  { id: 'volcano', icon: '🌋', label: 'Vulkaan' },
+  { id: 'presents', icon: '🎁', label: 'Cadeautjes' },
+  { id: 'dice', icon: '🎲', label: 'Dobbelen' },
 ]
 
 // ─── Twister ─────────────────────────────────────────────────────────────────
@@ -272,109 +282,249 @@ function Wheel({ candidates, onResult }) {
   )
 }
 
-// ─── Vingerkiezer (Chwazi-variant) ───────────────────────────────────────────
-// Echte Chwazi kiest "een vinger", maar de app moet weten wíe dat is om de
-// bijnaam om te roepen. Daarom heeft iedere speler een eigen vak: iedereen
-// houdt een vinger op zijn eigen vak, en na een korte spanningsboog wint er één.
-const HOLD_MS = 2000
+// ─── Vingerkiezer (zoals Chwazi) ─────────────────────────────────────────────
+// Iedereen zet een vinger ergens op het scherm; elke vinger krijgt een
+// pulserende, draaiende cirkel. De app moet weten wíe een vinger is (voor de
+// bijnaam), dus elke speler heeft een eigen hoek: een vinger hoort bij de
+// dichtstbijzijnde vrije hoek. Zodra alle vingers liggen, pulseert alles steeds
+// sneller en dan kiest het lot één vinger: die kleurt het hele scherm.
+const CHARGE_MS = 2400
+const CORNERS = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 1, y: 1 },
+]
+const CORNER_CLASS = ['top-3 left-3', 'top-3 right-3 flex-row-reverse', 'bottom-3 left-3', 'bottom-3 right-3 flex-row-reverse']
 
 function FingerPick({ candidates, onResult }) {
-  const [held, setHeld] = useState({}) // playerId -> pointerId
-  const [phase, setPhase] = useState('waiting') // waiting | countdown | done
+  const areaRef = useRef(null)
+  const [fingers, setFingers] = useState({}) // pointerKey -> { x, y, pid }
+  const fingersRef = useRef({})
+  const [phase, setPhase] = useState('waiting') // waiting | charging | done
   const [winner, setWinner] = useState(null)
-  const timer = useRef(null)
+  const [winPos, setWinPos] = useState(null)
+  const { begin } = useGameGuard()
 
-  const allHeld = candidates.every((p) => held[p.id] !== undefined)
+  const update = (next) => {
+    fingersRef.current = next
+    setFingers(next)
+  }
+  const colorOf = (pid) => COLORS[candidates.findIndex((c) => c.id === pid) % COLORS.length]
+  const heldIds = new Set(Object.values(fingers).map((f) => f.pid))
+  const allHeld = candidates.every((p) => heldIds.has(p.id))
 
+  // Alle vingers liggen → spanningsboog; iemand laat los → opnieuw wachten
   useEffect(() => {
     if (phase === 'done') return
-    clearTimeout(timer.current)
-    if (allHeld) {
-      setPhase('countdown')
-      timer.current = setTimeout(() => {
-        const w = pick(candidates)
-        setWinner(w)
-        setPhase('done')
-        onResult(w, 'De vinger van het lot!')
-      }, HOLD_MS)
-    } else {
+    if (!allHeld) {
+      begin() // lopende spanningsboog afbreken
       setPhase('waiting')
+      return
     }
-    return () => clearTimeout(timer.current)
+    const stale = begin()
+    setPhase('charging')
+    ;(async () => {
+      let t = 0
+      let gap = 380
+      while (t < CHARGE_MS) {
+        beep(420 + t / 5, 45, 'triangle', 0.06)
+        navigator.vibrate?.(12)
+        await sleep(gap)
+        if (stale()) return
+        t += gap
+        gap = Math.max(85, gap * 0.8)
+      }
+      const w = pick(candidates)
+      const f = Object.values(fingersRef.current).find((x) => x.pid === w.id)
+      setWinPos(f ? { x: f.x, y: f.y } : null)
+      setWinner(w)
+      setPhase('done')
+      beep(1047, 320, 'square', 0.08)
+      navigator.vibrate?.([60, 40, 220])
+      await sleep(1300)
+      if (!stale()) onResult(w, 'De vinger van het lot!')
+    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allHeld])
 
-  const down = (id) => (e) => {
+  const rel = (e) => {
+    const r = areaRef.current.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }
+  }
+
+  // dichtstbijzijnde hoek waarvan de speler nog geen vinger heeft
+  const assign = ({ x, y, w, h }, cur) => {
+    const taken = new Set(Object.values(cur).map((f) => f.pid))
+    const free = candidates.map((p, i) => ({ p, i })).filter(({ p }) => !taken.has(p.id))
+    if (!free.length) return null
+    const dist = (i) => Math.hypot(x - CORNERS[i % 4].x * w, y - CORNERS[i % 4].y * h)
+    free.sort((a, b) => dist(a.i) - dist(b.i))
+    return free[0].p.id
+  }
+
+  const onDown = (e) => {
     e.preventDefault()
     if (phase === 'done') return
     primeAudio()
+    const pos = rel(e)
+    const cur = fingersRef.current
     if (e.pointerType === 'mouse') {
-      // Muis kan maar één ding tegelijk: klikken zet een vak aan/uit (handig om te testen)
-      setHeld((h) => {
-        const n = { ...h }
-        if (n[id] !== undefined) delete n[id]
-        else n[id] = 'mouse'
-        return n
-      })
+      // Muis heeft maar één 'vinger': klikken legt een vinger neer of haalt hem weg (om te testen)
+      const hit = Object.entries(cur).find(([k, f]) => k.startsWith('m') && Math.hypot(f.x - pos.x, f.y - pos.y) < 50)
+      if (hit) {
+        const n = { ...cur }
+        delete n[hit[0]]
+        update(n)
+        return
+      }
+      const pid = assign(pos, cur)
+      if (!pid) return
+      update({ ...cur, [`m${Date.now()}`]: { x: pos.x, y: pos.y, pid } })
+      beep(620, 60)
       return
     }
-    setHeld((h) => ({ ...h, [id]: e.pointerId }))
+    try {
+      areaRef.current.setPointerCapture(e.pointerId)
+    } catch {
+      /* niet elke browser staat dit toe */
+    }
+    const pid = assign(pos, cur)
+    if (!pid) return
+    update({ ...cur, [e.pointerId]: { x: pos.x, y: pos.y, pid } })
+    beep(620, 60)
   }
 
-  const up = (id) => (e) => {
+  const onMove = (e) => {
+    const cur = fingersRef.current
+    if (e.pointerType === 'mouse' || !cur[e.pointerId]) return
+    const { x, y } = rel(e)
+    update({ ...cur, [e.pointerId]: { ...cur[e.pointerId], x, y } })
+  }
+
+  const onUp = (e) => {
     if (e.pointerType === 'mouse' || phase === 'done') return
-    setHeld((h) => {
-      if (h[id] !== e.pointerId) return h
-      const n = { ...h }
-      delete n[id]
-      return n
-    })
+    const cur = fingersRef.current
+    if (!cur[e.pointerId]) return
+    const n = { ...cur }
+    delete n[e.pointerId]
+    update(n)
   }
 
-  const heldCount = Object.keys(held).length
+  const count = heldIds.size
+  const charging = phase === 'charging'
 
   return (
-    <div className="flex flex-col items-center gap-4 w-full">
-      <p className="text-center text-white/80 text-sm h-5">
-        {phase === 'done'
-          ? ''
-          : phase === 'countdown'
-          ? 'Niet loslaten…'
-          : `Iedereen een vinger op zijn vak (${heldCount}/${candidates.length})`}
+    <div className="flex flex-col items-center gap-3 w-full">
+      <p className="text-center font-extrabold text-lg h-7">
+        {phase === 'done' ? '' : charging ? 'Niet loslaten…' : `Vingers op het scherm! (${count}/${candidates.length})`}
       </p>
       <div
-        className="grid grid-cols-2 gap-3 w-full max-w-sm select-none"
-        style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+        ref={areaRef}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
         onContextMenu={(e) => e.preventDefault()}
+        className="relative w-full max-w-sm h-[440px] rounded-3xl overflow-hidden select-none bg-black/40"
+        style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
       >
+        {/* hoeken per speler */}
         {candidates.map((p, i) => {
-          const isHeld = held[p.id] !== undefined
-          const isWinner = winner?.id === p.id
-          const isLoser = phase === 'done' && !isWinner
+          const has = heldIds.has(p.id)
           return (
             <div
               key={p.id}
-              onPointerDown={down(p.id)}
-              onPointerUp={up(p.id)}
-              onPointerCancel={up(p.id)}
-              onPointerLeave={up(p.id)}
-              className={`aspect-square rounded-3xl flex flex-col items-center justify-center gap-2 transition-all duration-300 ${
-                isWinner ? 'scale-105 ring-4 ring-white' : ''
-              } ${isLoser ? 'opacity-20 scale-90' : ''} ${
-                phase === 'countdown' ? 'animate-pulse' : ''
-              }`}
-              style={{
-                touchAction: 'none',
-                background: isHeld || isWinner ? COLORS[i % COLORS.length] : 'rgba(255,255,255,0.08)',
-                border: `3px solid ${COLORS[i % COLORS.length]}`,
-              }}
+              className={`absolute flex items-center gap-1.5 pointer-events-none transition-opacity duration-300 ${CORNER_CLASS[i % 4]}`}
+              style={{ opacity: phase === 'done' ? 0 : has ? 1 : 0.55 }}
             >
-              <PlayerAvatar player={p} size={44} />
-              <span className="font-bold text-white text-base">{p.name}</span>
-              {!isHeld && phase === 'waiting' && <span className="text-xs text-white/60">Houd vast</span>}
+              <div className="rounded-full" style={{ boxShadow: `0 0 0 3px ${COLORS[i % COLORS.length]}` }}>
+                <PlayerAvatar player={p} size={30} />
+              </div>
+              <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: COLORS[i % COLORS.length] }}>
+                {p.name}
+              </span>
             </div>
           )
         })}
+
+        {phase === 'waiting' && count === 0 && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-white/60 pointer-events-none px-10 text-center">
+            <span className="text-5xl mb-2" style={{ animation: 'bob 1.6s ease-in-out infinite' }}>☝️</span>
+            <span className="text-sm">Iedereen een vinger op het scherm, bij je eigen hoek</span>
+          </div>
+        )}
+
+        {/* winnaar kleurt het hele scherm vanuit zijn vinger */}
+        {winner && (
+          <div
+            className="absolute rounded-full pointer-events-none"
+            style={{
+              left: winPos?.x ?? '50%',
+              top: winPos?.y ?? '50%',
+              width: 1200,
+              height: 1200,
+              marginLeft: -600,
+              marginTop: -600,
+              background: colorOf(winner.id),
+              animation: 'flood 0.9s ease-out both',
+            }}
+          />
+        )}
+
+        {/* vingers */}
+        {Object.entries(fingers).map(([k, f]) => {
+          const color = colorOf(f.pid)
+          const isWin = winner?.id === f.pid
+          const gone = phase === 'done' && !isWin
+          const name = candidates.find((c) => c.id === f.pid)?.name
+          return (
+            <div
+              key={k}
+              className="absolute pointer-events-none"
+              style={{
+                left: f.x,
+                top: f.y,
+                transform: `translate(-50%, -50%) scale(${gone ? 0 : isWin ? 1.25 : 1})`,
+                opacity: gone ? 0 : 1,
+                transition: 'transform .45s, opacity .45s',
+              }}
+            >
+              <div className="relative w-[120px] h-[120px] flex items-center justify-center" style={{ animation: 'fingerin .25s ease-out' }}>
+                {/* draaiende ring */}
+                <div
+                  className="absolute inset-0 rounded-full"
+                  style={{
+                    border: `6px solid ${color}`,
+                    borderTopColor: 'transparent',
+                    borderBottomColor: 'transparent',
+                    animation: `spin ${charging ? 0.45 : 1.4}s linear infinite`,
+                  }}
+                />
+                {/* pulserende kern */}
+                <div
+                  className="w-[78px] h-[78px] rounded-full"
+                  style={{
+                    background: color,
+                    boxShadow: `0 0 ${charging ? 40 : 22}px ${color}`,
+                    animation: `fingerpulse ${charging ? 0.3 : 0.9}s ease-in-out infinite`,
+                    border: isWin ? '4px solid white' : 'none',
+                  }}
+                />
+                <span className="absolute -bottom-6 text-xs font-bold bg-black/50 px-1.5 rounded whitespace-nowrap">{name}</span>
+              </div>
+            </div>
+          )
+        })}
+
+        {winner && (
+          <div className="absolute inset-x-0 bottom-10 flex flex-col items-center pointer-events-none" style={{ animation: 'fingerin .4s .5s ease-out both' }}>
+            <div className="rounded-full ring-4 ring-white">
+              <PlayerAvatar player={winner} size={56} />
+            </div>
+            <span className="mt-2 text-3xl font-black drop-shadow">{winner.name}!</span>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -427,9 +577,18 @@ const GAMES = {
   cards: CardGame,
   slot: SlotGame,
   suits: SuitGame,
+  target: TargetGame,
+  bar: BarGame,
+  marble: MarbleGame,
+  pump: PumpGame,
+  balloons: BalloonGame,
+  ducks: DuckGame,
+  volcano: VolcanoGame,
+  presents: PresentGame,
+  dice: DiceGame,
 }
 
-export default function ServerPicker({ candidates, nicknames, roundLabel, onPicked, onClose }) {
+export default function ServerPicker({ candidates, extra, nicknames, roundLabel, autoPick = false, onPicked, onClose }) {
   // stage: intro (willekeurige game klaar om te starten) | menu (zelf kiezen) | playing | result
   const [stage, setStage] = useState('intro')
   const [method, setMethod] = useState(() => pick(METHODS).id)
@@ -495,6 +654,12 @@ export default function ServerPicker({ candidates, nicknames, roundLabel, onPick
     handleResult(pick(candidates), '', 0)
   }
 
+  // Automatisch-modus: geen spel, meteen een willekeurige serveerder
+  useEffect(() => {
+    if (autoPick) direct()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const Game = stage === 'playing' && method ? GAMES[method] : null
   const meta = METHODS.find((m) => m.id === method)
   const smallLink = 'text-sm text-white/50 underline underline-offset-4 py-2 px-3'
@@ -545,7 +710,7 @@ export default function ServerPicker({ candidates, nicknames, roundLabel, onPick
             </div>
           </div>
         ) : Game ? (
-          <Game key={runId} candidates={candidates} onResult={handleResult} />
+          <Game key={runId} candidates={candidates} extra={extra} onResult={handleResult} />
         ) : stage === 'menu' ? (
           <div className="w-full max-w-sm flex flex-col gap-3">
             <p className="text-sm text-white/60 text-center">Kies een spel</p>
@@ -574,7 +739,7 @@ export default function ServerPicker({ candidates, nicknames, roundLabel, onPick
                 return (
                   <>
                     <h3 className="text-2xl font-extrabold mt-3 mb-1">{meta.icon} {meta.label}</h3>
-                    <SelfGame key={runId} candidates={candidates} onResult={handleResult} />
+                    <SelfGame key={runId} candidates={candidates} extra={extra} onResult={handleResult} />
                   </>
                 )
               })()

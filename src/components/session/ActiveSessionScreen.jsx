@@ -8,6 +8,7 @@ import ConfirmDialog from '../shared/ConfirmDialog'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import SessionPhoto from './SessionPhoto'
 import SessionAchievements from './SessionAchievements'
+import { ServeModeToggle, getServeMode, setServeMode } from './serve/common'
 
 function NicknameDialog({ session, players, nicknames, onSave, onClose, onPlayersUpdated }) {
   const sessionPlayers = players.filter((p) => session.player_ids.includes(p.id))
@@ -193,6 +194,11 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
   const [savedToast, setSavedToast] = useState(null)
   // Telt op na elke opgeslagen score: de rondekaart opent dan meteen 'Wie serveert?'
   const [pickerSignal, setPickerSignal] = useState(0)
+  const [serveMode, setServeModeState] = useState(() => getServeMode(session.id))
+  const changeServeMode = (mode) => {
+    setServeModeState(mode)
+    setServeMode(session.id, mode)
+  }
   const toastTimer = useRef(null)
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
@@ -246,6 +252,20 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
   const allRounds = [...new Set(schedule.map((r) => r.round_number))].sort((a, b) => a - b)
   const nextRound = currentRound ? allRounds.find((r) => r > currentRound) : null
   const nextRows = nextRound ? schedule.filter((r) => r.round_number === nextRound) : []
+
+  // Eerste potje: meteen 'Wie serveert?' openen (één keer per sessie op dit toestel)
+  useEffect(() => {
+    if (!currentRound || currentRound !== allRounds[0] || matches.length > 0) return
+    const key = `padel:firstPick:${session.id}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+    } catch {
+      /* opslag niet beschikbaar */
+    }
+    setPickerSignal((n) => n + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentRound, matches.length, session.id])
 
   const dateStr = new Date(session.date + 'T12:00:00').toLocaleDateString('nl-NL', {
     day: 'numeric', month: 'long', year: 'numeric',
@@ -323,6 +343,14 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
         />
       )}
 
+      {/* Serveerder kiezen: met minigames of automatisch */}
+      {currentRound && (
+        <div className="mb-3">
+          <p className="text-xs text-gray-500 mb-1.5">Wie serveert er per ronde?</p>
+          <ServeModeToggle value={serveMode} onChange={changeServeMode} />
+        </div>
+      )}
+
       {/* Huidige ronde */}
       {currentRows.length > 0 && (
         <RoundCard
@@ -335,6 +363,7 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
           onScoreSaved={handleScoreSaved}
           onEdit={(match, row) => setEditData({ match, row })}
           openPickerSignal={pickerSignal}
+          serveMode={serveMode}
         />
       )}
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ServeModeToggle, setServeMode } from '../session/serve/common'
 import {
   DndContext,
   closestCenter,
@@ -85,6 +86,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
   const [recentOrders, setRecentOrders] = useState(null)
   const [nicknames, setNicknames] = useState({})
   const [scoreMode, setScoreMode] = useState('points')
+  const [serveMode, setServeModeState] = useState('games')
   const [setsFormat, setSetsFormat] = useState(3)
   const [pointsPerMatch, setPointsPerMatch] = useState(16)
   const [totalMatches, setTotalMatches] = useState(0)
@@ -224,6 +226,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
       const { error: schedErr } = await supabase.from('schedule').insert(scheduleRows)
       if (schedErr) throw schedErr
 
+      setServeMode(session.id, serveMode)
       onCreated(session)
     } catch (e) {
       setError(e.message)
@@ -402,6 +405,12 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
                 )
               })}
             </div>
+          </div>
+
+          {/* Serveerder kiezen: met minigames of automatisch */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Wie serveert er per ronde?</label>
+            <ServeModeToggle value={serveMode} onChange={setServeModeState} />
           </div>
 
           {/* Best-of (alleen bij Games & Sets) */}

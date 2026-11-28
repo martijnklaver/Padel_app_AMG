@@ -73,3 +73,56 @@
   from { transform: translateX(40px) rotate(8deg); opacity: 0.4; }
   to { transform: none; opacity: 1; }
 }
+@keyframes deckflip {
+  0% { transform: translateX(-24px) rotateY(-180deg); }
+  50% { transform: translateX(-12px) rotateY(-90deg); }
+  100% { transform: none; }
+}
+/* vulkaan */
+@keyframes lavaflow { to { stroke-dashoffset: -42; } }
+@keyframes lavareveal { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes fadein { to { opacity: 1; } }
+@keyframes lavawave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes lavaswirl {
+  from { background-position: 0 0, 0 0, 0 0; }
+  to { background-position: 110px 20px, -80px 25px, 0 0; }
+}
+@keyframes smoke {
+  0% { transform: translate(0, 0) scale(.5); opacity: 0; }
+  15% { opacity: .8; }
+  100% { transform: translate(var(--sx, 20px), -150px) scale(2.4); opacity: 0; }
+}
+@keyframes bombx { to { transform: translateX(var(--dx)); } }
+@keyframes bomby {
+  0% { transform: translateY(0); opacity: 1; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  40% { transform: translateY(var(--up)); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  90% { opacity: 1; }
+  100% { transform: translateY(var(--down)); opacity: 0; }
+}
+@keyframes ember {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(12px, -170px); opacity: 0; }
+}
+@keyframes bubble {
+  0%, 55% { transform: scale(0); opacity: 0; }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes steam {
+  0% { transform: translateY(0) scale(.5); opacity: .9; }
+  100% { transform: translateY(-100px) scale(2); opacity: 0; }
+}
+@keyframes craterglow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+/* vingerkiezer */
+@keyframes fingerpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes fingerin { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes flood { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(.6); opacity: 1; }
+  100% { transform: translate(var(--dx, 0), -60px) scale(1.2); opacity: 0; }
+}
