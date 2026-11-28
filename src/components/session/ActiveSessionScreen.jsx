@@ -190,9 +190,17 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
     return unsub
   }, [session.id, fetchData])
 
+  const [savedToast, setSavedToast] = useState(null)
+  const toastTimer = useRef(null)
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
+
   const handleScoreSaved = useCallback(async () => {
     const freshSch = await fetchData()
     await recalcCurrentRound(freshSch)
+    // Korte bevestiging zodat duidelijk is dat de score is opgeslagen
+    setSavedToast('✓ Score opgeslagen — aanpassen kan via ✏️')
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setSavedToast(null), 3000)
   }, [fetchData, recalcCurrentRound])
 
   const handleStop = async () => {
@@ -216,6 +224,14 @@ export default function ActiveSessionScreen({ session, players, onSessionEnd, on
 
   return (
     <div className="max-w-lg mx-auto p-4 pb-20">
+      {savedToast && (
+        <div
+          role="status"
+          className="fixed left-1/2 -translate-x-1/2 bottom-24 z-50 bg-gray-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg"
+        >
+          {savedToast}
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">

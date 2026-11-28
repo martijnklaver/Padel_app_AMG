@@ -35,7 +35,7 @@ const COMPLETENESS_OPTIONS = [
 function FilterChipRow({ label, options, value, onChange }) {
   return (
     <div className="flex items-start gap-2 flex-wrap">
-      <span className="text-xs text-gray-400 pt-1 w-16 shrink-0">{label}</span>
+      <span className="text-xs text-gray-500 pt-1.5 w-16 shrink-0">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {options.map((opt) => (
           <button
@@ -64,6 +64,8 @@ export default function InsightsScreen({ players, onBack }) {
   const [scoreModeFilter, setScoreModeFilter] = useState(null)
   const [onlyComplete, setOnlyComplete] = useState(false)
   const [sessionTypeFilter, setSessionTypeFilter] = useState(null)
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
+  const extraFilterCount = [scoreModeFilter, sessionTypeFilter, onlyComplete].filter(Boolean).length
 
   const fetchData = useCallback(async () => {
     const [{ data: allMatches }, { data: allSessions }, { data: allPoppers }] = await Promise.all([
@@ -113,16 +115,31 @@ export default function InsightsScreen({ players, onBack }) {
         <h2 className="text-xl font-bold text-gray-900">Inzichten</h2>
       </div>
 
-      {/* Filters — altijd zichtbaar, compact */}
+      {/* Filters — periode altijd zichtbaar, de rest achter een knop zodat de data sneller in beeld is */}
       <div className="mb-5 space-y-2">
         <FilterChipRow label="Periode" options={LIMIT_OPTIONS} value={sessionLimit} onChange={setSessionLimit} />
-        <FilterChipRow label="Modus" options={SCORE_MODE_FILTER_OPTIONS} value={scoreModeFilter} onChange={setScoreModeFilter} />
-        <FilterChipRow label="Spelers" options={SESSION_TYPE_OPTIONS} value={sessionTypeFilter} onChange={setSessionTypeFilter} />
-        <FilterChipRow label="Volledigheid" options={COMPLETENESS_OPTIONS} value={onlyComplete} onChange={setOnlyComplete} />
+        <button
+          onClick={() => setShowMoreFilters((v) => !v)}
+          aria-expanded={showMoreFilters}
+          className="text-sm font-medium text-gray-500 hover:text-gray-700 py-1"
+        >
+          {showMoreFilters ? '▲' : '▼'} Meer filters{extraFilterCount > 0 ? ` (${extraFilterCount} actief)` : ''}
+        </button>
+        {showMoreFilters && (
+          <div className="space-y-2">
+            <FilterChipRow label="Modus" options={SCORE_MODE_FILTER_OPTIONS} value={scoreModeFilter} onChange={setScoreModeFilter} />
+            <FilterChipRow label="Spelers" options={SESSION_TYPE_OPTIONS} value={sessionTypeFilter} onChange={setSessionTypeFilter} />
+            <FilterChipRow label="Volledigheid" options={COMPLETENESS_OPTIONS} value={onlyComplete} onChange={setOnlyComplete} />
+          </div>
+        )}
       </div>
 
       {loading ? (
-        <p className="text-center text-gray-400 py-12">Laden...</p>
+        <div className="space-y-4" aria-busy="true" aria-label="Inzichten laden">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-48 rounded-2xl bg-gray-200/70 animate-pulse" />
+          ))}
+        </div>
       ) : (
         <div className="space-y-4">
           <OverallStatsCard players={players} matches={filteredMatches} sessions={filteredSessions} scoreModeFilter={scoreModeFilter} />

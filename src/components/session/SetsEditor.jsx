@@ -107,7 +107,7 @@ export default function SetsEditor({ setsFormat, initialSetDetails, onChange }) 
                 {e.type === 'supertiebreak' ? 'Supertiebreak' : `Set ${i + 1}`}
               </span>
               <input
-                type="number"
+                type="number" inputMode="numeric" pattern="[0-9]*"
                 min="0"
                 value={e.s1}
                 onChange={(ev) => updateField(i, 's1', ev.target.value)}
@@ -116,7 +116,7 @@ export default function SetsEditor({ setsFormat, initialSetDetails, onChange }) 
               />
               <span className="text-gray-300 text-xs shrink-0">–</span>
               <input
-                type="number"
+                type="number" inputMode="numeric" pattern="[0-9]*"
                 min="0"
                 value={e.s2}
                 onChange={(ev) => updateField(i, 's2', ev.target.value)}

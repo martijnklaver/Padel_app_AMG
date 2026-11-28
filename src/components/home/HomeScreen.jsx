@@ -57,18 +57,18 @@ export default function HomeScreen({ players, onSessionCreated, onSelectSession,
     })
 
   return (
-    <div className="max-w-lg mx-auto p-4">
-      <div className="flex items-center justify-between mb-6 pt-2">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Padelapp voor de boys</h1>
-        </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="btn-primary text-sm"
-        >
-          + Nieuwe sessie
-        </button>
+    <div className="max-w-lg mx-auto p-4 pb-24">
+      <div className="mb-6 pt-2">
+        <h1 className="text-2xl font-bold text-gray-900">Padelapp voor de boys</h1>
       </div>
+
+      {/* Zwevende actieknop: altijd binnen duimbereik, ook na scrollen */}
+      <button
+        onClick={() => setShowModal(true)}
+        className="btn-primary fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8 z-40 rounded-full shadow-lg px-5 py-3.5 text-sm whitespace-nowrap"
+      >
+        + Nieuwe sessie
+      </button>
 
       {/* TIJDELIJK: versiecheck — verwijderen zodra bevestigd is dat live de nieuwste versie draait */}
       <button
@@ -81,7 +81,13 @@ export default function HomeScreen({ players, onSessionCreated, onSelectSession,
       {!loading && <HomeHero players={players} sessions={sessions} matches={matches} />}
 
       {loading ? (
-        <div className="text-center py-12 text-gray-400">Laden...</div>
+        // Skeleton-kaarten: voelt sneller dan een lege "Laden..."-tekst
+        <div className="space-y-3" aria-busy="true" aria-label="Sessies laden">
+          <div className="h-24 rounded-2xl bg-gray-200/70 animate-pulse" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-20 rounded-2xl bg-gray-200/70 animate-pulse" />
+          ))}
+        </div>
       ) : sessions.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <div className="text-5xl mb-4">🎾</div>

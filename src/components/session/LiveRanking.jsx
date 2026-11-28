@@ -86,7 +86,7 @@ export default function LiveRanking({ session, players, matches, nicknames }) {
                     <PlayerAvatar player={p} size={20} />
                     <PlayerName id={p.id} players={players} nicknames={nicknames} align="left" />
                     {streak && (
-                      <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                      <span className="text-xs font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-full whitespace-nowrap">
                         {streak}
                       </span>
                     )}

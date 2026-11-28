@@ -66,7 +66,7 @@ export default function OverallStatsCard({ players, matches, sessions = [], scor
     if (ranking.length === 0) {
       return (
         <div className="card">
-          <h3 className="font-semibold text-gray-700 mb-2">Overall statistieken</h3>
+          <h3 className="font-semibold text-gray-700 mb-2">Totaalstand</h3>
           <p className="text-gray-400 text-sm">Nog geen data</p>
         </div>
       )
@@ -74,7 +74,7 @@ export default function OverallStatsCard({ players, matches, sessions = [], scor
 
     return (
       <div className="card">
-        <h3 className="font-semibold text-gray-700 mb-3">Overall statistieken</h3>
+        <h3 className="font-semibold text-gray-700 mb-3">Totaalstand</h3>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-gray-400 text-xs border-b border-gray-100">
@@ -118,7 +118,7 @@ export default function OverallStatsCard({ players, matches, sessions = [], scor
   if (ranking.length === 0) {
     return (
       <div className="card">
-        <h3 className="font-semibold text-gray-700 mb-2">Overall statistieken</h3>
+        <h3 className="font-semibold text-gray-700 mb-2">Totaalstand</h3>
         <p className="text-gray-400 text-sm">Nog geen data</p>
       </div>
     )
@@ -126,7 +126,7 @@ export default function OverallStatsCard({ players, matches, sessions = [], scor
 
   return (
     <div className="card">
-      <h3 className="font-semibold text-gray-700 mb-3">Overall statistieken</h3>
+      <h3 className="font-semibold text-gray-700 mb-3">Totaalstand</h3>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-gray-400 text-xs border-b border-gray-100">

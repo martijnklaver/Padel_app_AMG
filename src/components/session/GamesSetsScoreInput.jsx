@@ -84,6 +84,9 @@ export default function GamesSetsScoreInput({ scheduleRow, session, players, nic
         onChange={setPoppers}
       />
 
+      {!result && !saving && (
+        <p className="text-xs text-gray-500 text-center mt-2">Vul de sets in om op te slaan</p>
+      )}
       <button
         onClick={handleSave}
         disabled={!result || saving}

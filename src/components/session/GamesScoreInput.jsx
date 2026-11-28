@@ -96,6 +96,9 @@ export default function GamesScoreInput({ scheduleRow, session, players, nicknam
         onChange={setPoppers}
       />
 
+      {!selected && !saving && (
+        <p className="text-xs text-gray-500 text-center mt-2">Tik op het winnende team om op te slaan</p>
+      )}
       <button
         onClick={handleSave}
         disabled={!selected || saving}

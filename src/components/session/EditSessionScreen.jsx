@@ -96,7 +96,7 @@ function EditMatchRow({ scheduleRow, match, session, players, onSaved }) {
       ) : isPoints ? (
         <div className="flex items-center justify-center gap-4 mb-4">
           <input
-            type="number"
+            type="number" inputMode="numeric" pattern="[0-9]*"
             min="0"
             value={s1}
             onChange={(e) => setS1(e.target.value)}
@@ -105,7 +105,7 @@ function EditMatchRow({ scheduleRow, match, session, players, onSaved }) {
           />
           <span className="text-gray-400 font-bold text-2xl">–</span>
           <input
-            type="number"
+            type="number" inputMode="numeric" pattern="[0-9]*"
             min="0"
             value={s2}
             onChange={(e) => setS2(e.target.value)}

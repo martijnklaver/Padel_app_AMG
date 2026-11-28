@@ -42,7 +42,7 @@ export default function SessionAchievements({ sessionId, players, nicknames }) {
                     <span
                       key={`${key}-${i}`}
                       title={meta?.description}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium bg-white border border-gray-200 rounded-full px-2 py-0.5"
+                      className="inline-flex items-center gap-1 text-xs font-medium bg-white border border-gray-200 rounded-full px-2 py-0.5"
                     >
                       <span>{meta?.icon ?? '🏅'}</span>
                       {meta?.label ?? key}

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase, uploadPlayerAvatar, syncAchievements } from '../../supabaseClient'
-import { computeBestDuo } from '../../utils/tournament'
+import { computeBestDuo, computeRankingFromMatches } from '../../utils/tournament'
 import { ACHIEVEMENTS, STACKABLE_ACHIEVEMENT_KEYS, computeAchievementEvents, summarizeAchievements } from '../../utils/achievements'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import AchievementTooltip from '../shared/AchievementTooltip'
@@ -45,7 +45,7 @@ function AchievementBadge({ meta, earned, stackable }) {
           </span>
         )}
       </button>
-      <span className="text-[9px] font-medium text-gray-600 text-center leading-tight w-full" style={clampStyle}>
+      <span className="text-xs font-medium text-gray-600 text-center leading-tight w-full" style={clampStyle}>
         {meta.label}
       </span>
 
@@ -85,6 +85,7 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
   const [avatarSaved, setAvatarSaved] = useState({})
   const [avatarError, setAvatarError] = useState({})
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false)
+  const [editingName, setEditingName] = useState(false)
   const [allMatches, setAllMatches] = useState([])
   const [achievementsByPlayer, setAchievementsByPlayer] = useState(new Map())
   const [statsLoading, setStatsLoading] = useState(true)
@@ -140,6 +141,7 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
     if (!error) {
       onPlayersUpdated(players.map((p) => p.id === player.id ? { ...p, name: newName } : p))
       setSaved((s) => ({ ...s, [player.id]: true }))
+      setEditingName(false)
       setTimeout(() => setSaved((s) => ({ ...s, [player.id]: false })), 2000)
     }
     setSaving((s) => ({ ...s, [player.id]: false }))
@@ -187,6 +189,9 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
   const isUnchanged = names[activePlayer.id].trim() === activePlayer.name
   const duo = bestDuoFor(activePlayer, duos)
 
+  // Kerncijfers van de speler over alle sessies — zelfde berekening als de Totaalstand
+  const [myStats] = computeRankingFromMatches([activePlayer], allMatches)
+
   return (
     <div className="w-full max-w-lg mx-auto p-4 overflow-x-hidden">
       {/* Avatarnavigatie */}
@@ -197,13 +202,13 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
             <button
               key={p.id}
               type="button"
-              onClick={() => { setActivePlayerId(p.id); setPhotoMenuOpen(false) }}
+              onClick={() => { setActivePlayerId(p.id); setPhotoMenuOpen(false); setEditingName(false) }}
               className="shrink-0 flex flex-col items-center gap-1"
             >
               <div className={active ? 'rounded-full ring-2 ring-primary ring-offset-2 ring-offset-gray-50' : ''}>
                 <PlayerAvatar player={p} size={active ? 52 : 40} />
               </div>
-              <span className={`text-[10px] font-medium ${active ? 'text-primary' : 'text-gray-400'}`}>{p.name}</span>
+              <span className={`text-xs font-medium ${active ? 'text-primary' : 'text-gray-500'}`}>{p.name}</span>
             </button>
           )
         })}
@@ -239,8 +244,8 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
             <button
               type="button"
               onClick={() => setPhotoMenuOpen((v) => !v)}
-              className="absolute bottom-0 right-0 w-7 h-7 flex items-center justify-center rounded-full bg-white border border-gray-200 shadow-sm text-sm"
-              title="Foto aanpassen"
+              className="absolute -bottom-1 -right-1 w-9 h-9 flex items-center justify-center rounded-full bg-white border border-gray-200 shadow-sm text-sm"
+              aria-label="Foto aanpassen"
             >
               📷
             </button>
@@ -256,14 +261,14 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
                   <button
                     type="button"
                     onClick={() => { setPhotoMenuOpen(false); getRefs(activePlayer.id).camera?.click() }}
-                    className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
                   >
                     📸 Foto maken
                   </button>
                   <button
                     type="button"
                     onClick={() => { setPhotoMenuOpen(false); getRefs(activePlayer.id).gallery?.click() }}
-                    className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
                   >
                     🖼️ Uit galerij kiezen
                   </button>
@@ -280,14 +285,28 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
           )}
         </div>
 
-        {/* Naam + opslaan */}
-        <div className="flex items-center gap-2 mb-1.5 w-full">
+        {/* Naam — standaard als titel, bewerken via ✏️ */}
+        {!editingName ? (
+          <div className="flex items-center justify-center gap-1 mb-3">
+            <h3 className="text-lg font-bold text-gray-900">{activePlayer.name}</h3>
+            <button
+              type="button"
+              onClick={() => setEditingName(true)}
+              className="w-9 h-9 flex items-center justify-center rounded-full text-sm text-gray-400 hover:bg-gray-100"
+              aria-label="Naam wijzigen"
+            >
+              ✏️
+            </button>
+          </div>
+        ) : (
+        <div className="flex items-center gap-2 mb-3 w-full">
           <input
             type="text"
             value={names[activePlayer.id]}
             onChange={(e) => setNames((n) => ({ ...n, [activePlayer.id]: e.target.value }))}
             onKeyDown={(e) => e.key === 'Enter' && handleSave(activePlayer)}
-            className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30"
+            autoFocus
+            className="flex-1 min-w-0 border border-gray-200 rounded-lg px-3 py-2 text-base text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
           <button
             onClick={() => handleSave(activePlayer)}
@@ -300,18 +319,40 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
           >
             {saving[activePlayer.id] ? '...' : saved[activePlayer.id] ? '✓' : 'Opslaan'}
           </button>
+          <button
+            type="button"
+            onClick={() => { setEditingName(false); setNames((n) => ({ ...n, [activePlayer.id]: activePlayer.name })) }}
+            className="shrink-0 text-xs font-medium px-2 py-2 text-gray-500"
+          >
+            Annuleer
+          </button>
+        </div>
+        )}
+
+        {/* Kerncijfers */}
+        <div className="grid grid-cols-3 gap-2 mb-3 text-center">
+          {[
+            { label: 'Potjes', value: statsLoading ? '…' : myStats.played },
+            { label: 'Gewonnen', value: statsLoading ? '…' : Math.round(myStats.wins) },
+            { label: 'Win%', value: statsLoading ? '…' : myStats.winPct !== null ? `${myStats.winPct}%` : '–' },
+          ].map((s) => (
+            <div key={s.label} className="bg-gray-50 rounded-xl py-2">
+              <div className="text-lg font-bold text-gray-900 tabular-nums">{s.value}</div>
+              <div className="text-xs text-gray-500">{s.label}</div>
+            </div>
+          ))}
         </div>
 
         {/* Beste duo */}
         {duo && (
-          <p className="text-xs text-gray-400 text-center mb-3">
+          <p className="text-sm text-gray-500 text-center mb-3">
             🤝 Beste duo: {duo.partnerName} — {duo.pct}% samen
           </p>
         )}
 
         {/* Achievements */}
         <div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">🏅 Achievements</p>
+          <p className="text-sm font-semibold text-gray-700 mb-2">🏅 Achievements</p>
           {statsLoading ? (
             <p className="text-xs text-gray-400">Laden...</p>
           ) : earnedMap.size === 0 ? (
@@ -335,7 +376,7 @@ export default function SettingsScreen({ players, onPlayersUpdated }) {
       <div className="flex justify-center mt-4">
         <button
           onClick={() => setView('achievements')}
-          className="text-[11px] font-medium text-primary bg-primary/10 px-2.5 py-1 rounded-full hover:bg-primary/20 transition-colors whitespace-nowrap"
+          className="text-sm font-medium text-primary bg-primary/10 px-4 py-2 rounded-full hover:bg-primary/20 transition-colors whitespace-nowrap"
         >
           🏅 Achievements overzicht
         </button>

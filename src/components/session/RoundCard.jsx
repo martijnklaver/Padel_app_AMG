@@ -62,7 +62,7 @@ export default function RoundCard({
                   {session.score_mode === 'games_sets' ? (
                     <div className="text-center">
                       <div className="font-bold text-gray-800 text-sm">{formatSetDetails(match.set_details)}</div>
-                      <div className="text-[11px] text-gray-400">{match.score_team1} – {match.score_team2} games</div>
+                      <div className="text-xs text-gray-400">{match.score_team1} – {match.score_team2} games</div>
                     </div>
                   ) : (
                     <span className="font-bold text-gray-800 text-sm">{scoreLabel(match)}</span>

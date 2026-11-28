@@ -9,7 +9,8 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 
-const COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#3b82f6']
+// Okabe-Ito palet: ook goed te onderscheiden bij kleurenblindheid (geen rood/groen-paar)
+const COLORS = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9']
 
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null
@@ -119,10 +120,10 @@ export default function PerformanceChart({ players, sessions, matches, scoreMode
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={chartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-          <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} />
+          <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} />
           <YAxis
             domain={[0, 100]}
-            tick={{ fontSize: 10, fill: '#9ca3af' }}
+            tick={{ fontSize: 12, fill: '#6b7280' }}
             tickLine={false}
             tickFormatter={(v) => `${v}%`}
           />
@@ -131,7 +132,7 @@ export default function PerformanceChart({ players, sessions, matches, scoreMode
             activePlayers.has(player.id) ? (
               <Line
                 key={player.id}
-                type="monotone"
+                type="linear"
                 dataKey={player.id}
                 name={player.name}
                 stroke={COLORS[i % COLORS.length]}

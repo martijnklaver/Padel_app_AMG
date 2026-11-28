@@ -42,7 +42,7 @@ function AchievementRow({ achievementKey, meta, stackable, players, achievements
           </AchievementTooltip>
         </div>
         <span
-          className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+          className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
             stackable ? 'bg-primary/10 text-primary' : 'bg-amber-100 text-amber-700'
           }`}
         >

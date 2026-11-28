@@ -105,10 +105,10 @@ export default function EditMatchDialog({ match, session, players, nicknames, on
         ) : isPoints ? (
           <>
             <div className="flex items-center gap-3 justify-center mb-3">
-              <input type="number" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
+              <input type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
                 className="score-input" />
               <span className="text-gray-400 font-bold text-xl">–</span>
-              <input type="number" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
+              <input type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
                 className="score-input" />
             </div>
             {showWarn && (

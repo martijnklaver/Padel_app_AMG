@@ -106,14 +106,14 @@ function ScoreRow({ row, session, players, nicknames, onSaved }) {
           <span className="flex-1 text-right text-xs font-medium text-gray-600 leading-tight">{t1}</span>
           <div className="flex items-center gap-1 shrink-0">
             <input
-              type="number" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
+              type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
               placeholder="0"
               className="w-10 h-8 text-sm font-bold text-center border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
               style={{ MozAppearance: 'textfield', appearance: 'textfield' }}
             />
             <span className="text-gray-300 text-xs">–</span>
             <input
-              type="number" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
+              type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
               placeholder="0"
               className="w-10 h-8 text-sm font-bold text-center border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
               style={{ MozAppearance: 'textfield', appearance: 'textfield' }}
@@ -307,13 +307,13 @@ function InlineEditForm({ match, row, session, players, nicknames, onSaved, onCa
       <div className="mt-1 border-t border-gray-100 pt-2">
         <div className="flex items-center gap-2">
           <input
-            type="number" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
+            type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s1} onChange={(e) => setS1(e.target.value)}
             className="w-10 h-9 text-sm font-bold text-center border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
             style={{ MozAppearance: 'textfield', appearance: 'textfield' }}
           />
           <span className="text-gray-300 text-xs">–</span>
           <input
-            type="number" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
+            type="number" inputMode="numeric" pattern="[0-9]*" min="0" value={s2} onChange={(e) => setS2(e.target.value)}
             className="w-10 h-9 text-sm font-bold text-center border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
             style={{ MozAppearance: 'textfield', appearance: 'textfield' }}
           />
@@ -491,7 +491,7 @@ export default function ScheduleAccordion({ schedule, matches, players, session,
                               {session.score_mode === 'games_sets' ? (
                                 <div className="text-right">
                                   <div className="font-semibold text-gray-600">{formatSetDetails(match.set_details)}</div>
-                                  <div className="text-[10px] text-gray-400">{match.score_team1} – {match.score_team2} games</div>
+                                  <div className="text-xs text-gray-400">{match.score_team1} – {match.score_team2} games</div>
                                 </div>
                               ) : (
                                 <span className="font-semibold text-gray-600">{scoreStr(match)}</span>

@@ -43,15 +43,12 @@ export function subscribeToSessions(callback) {
 
 export async function uploadPlayerAvatar(playerId, file) {
   const path = `${playerId}.jpg`
-  console.log('[avatar] stap 1: start upload', path, file)
 
   const arrayBuffer = await file.arrayBuffer()
-  console.log('[avatar] stap 2: arrayBuffer bytes:', arrayBuffer.byteLength)
 
-  const { data: uploadData, error: uploadErr } = await supabase.storage
+  const { error: uploadErr } = await supabase.storage
     .from('avatars')
     .upload(path, arrayBuffer, { upsert: true, contentType: file.type, cacheControl: '31536000' })
-  console.log('[avatar] stap 3: upload result:', uploadData, 'error:', uploadErr)
 
   if (uploadErr) {
     return { error: uploadErr.message || 'Upload mislukt', url: null }
@@ -59,15 +56,13 @@ export async function uploadPlayerAvatar(playerId, file) {
 
   const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
   const plainUrl = urlData.publicUrl
-  console.log('[avatar] stap 4: public url:', plainUrl)
 
   // DB bewaart de schone URL (geen cache-bust) zodat de browser 'm langdurig kan cachen.
-  const { data: updateData, error: dbErr } = await supabase
+  const { error: dbErr } = await supabase
     .from('players')
     .update({ avatar_url: plainUrl })
     .eq('id', playerId)
     .select()
-  console.log('[avatar] stap 5: db update result:', updateData, 'error:', dbErr)
 
   if (dbErr) {
     return { error: dbErr.message || 'Opslaan mislukt', url: null }
@@ -170,14 +165,6 @@ export async function runHistoricalAchievements() {
   }
 
   const summary = summarizeAchievements(events)
-  const perPlayer = new Map()
-  summary.forEach((s) => {
-    perPlayer.set(s.player_id, (perPlayer.get(s.player_id) ?? 0) + 1)
-  })
-  console.log(`[achievements] ${rows.length} achievement-rijen opgeslagen (${events.length} events verwerkt over ${(sessions ?? []).length} sessies).`)
-  ;(players ?? []).forEach((p) => {
-    console.log(`[achievements]   ${p.name}: ${perPlayer.get(p.id) ?? 0} verschillende achievements`)
-  })
 
   return summary
 }

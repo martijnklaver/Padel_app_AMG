@@ -156,6 +156,15 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
     location.trim() !== '' &&
     !submitting
 
+  // Uitleg waarom 'Start sessie' (nog) niet kan
+  const submitHint =
+    selectedIds.length < 4 ? `Kies nog ${4 - selectedIds.length} speler${4 - selectedIds.length === 1 ? '' : 's'}`
+    : selectedIds.length > 5 ? 'Kies maximaal 5 spelers'
+    : location.trim() === '' ? 'Vul een locatie in'
+    : totalMatches <= 0 ? 'Kies het aantal wedstrijden'
+    : totalMatches > maxMatches ? `Maximaal ${maxMatches} wedstrijden`
+    : null
+
   const handleSubmit = async () => {
     if (!canSubmit) return
     setSubmitting(true)
@@ -240,7 +249,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
 
           {/* Datum */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Datum</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Datum</label>
             <input
               type="date"
               value={date}
@@ -251,7 +260,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
 
           {/* Locatie */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Locatie</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Locatie</label>
             <input
               type="text"
               value={location}
@@ -264,7 +273,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
 
           {/* Spelers */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
               Spelers ({selectedIds.length}/5 geselecteerd — kies 4 of 5)
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -295,7 +304,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
           {/* Spelersvolgorde (alleen bij 5 spelers) */}
           {isFivePlayers && (
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Spelersvolgorde <span className="text-gray-400 font-normal normal-case">(sleep om te herordenen)</span>
               </label>
               <DndContext
@@ -318,7 +327,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
           {/* Bijnamen */}
           {selectedIds.length > 0 && (
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Bijnamen (optioneel)
               </label>
               <div className="space-y-2">
@@ -367,9 +376,9 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
             </div>
           )}
 
-          {/* Score mode */}
+          {/* Scoretelling */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Score mode</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Scoretelling</label>
             <div className="flex gap-2">
               {SCORE_MODES.map(({ value, label }) => {
                 const disabled = value === 'games_sets' && isFivePlayers
@@ -398,7 +407,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
           {/* Best-of (alleen bij Games & Sets) */}
           {scoreMode === 'games_sets' && (
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Formaat</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Formaat</label>
               <div className="flex gap-2">
                 {SETS_FORMATS.map(({ value, label }) => (
                   <button
@@ -423,9 +432,9 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
             <div className="flex gap-3">
               {scoreMode === 'points' && (
                 <div className="flex-1">
-                  <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">Punten/wedstrijd</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Punten/wedstrijd</label>
                   <input
-                    type="number"
+                    type="number" inputMode="numeric" pattern="[0-9]*"
                     min="1"
                     value={pointsPerMatch}
                     onChange={(e) => setPointsPerMatch(parseInt(e.target.value) || 16)}
@@ -434,7 +443,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
                 </div>
               )}
               <div className={scoreMode === 'points' ? 'flex-1' : 'w-full'}>
-                <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Wedstrijden <span className="text-gray-400 font-normal">(verwacht {maxMatches})</span>
                 </label>
                 <div className="flex items-center gap-1">
@@ -446,7 +455,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
                     −
                   </button>
                   <input
-                    type="number"
+                    type="number" inputMode="numeric" pattern="[0-9]*"
                     min="1"
                     max={maxMatches}
                     value={totalMatches}
@@ -472,6 +481,9 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
         {/* Sticky footer */}
         <div className="shrink-0 px-4 py-4 bg-white border-t border-gray-100">
           {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
+          {!submitting && submitHint && (
+            <p className="text-xs text-gray-500 text-center mb-2">{submitHint}</p>
+          )}
           <button
             onClick={handleSubmit}
             disabled={!canSubmit}

@@ -23,11 +23,11 @@
     @apply bg-white rounded-2xl shadow-sm border border-gray-100 p-4;
   }
   .score-input {
-    @apply w-20 h-20 text-3xl font-bold text-center border-2 border-gray-200 rounded-xl
+    @apply w-16 h-16 text-2xl font-bold text-center border-2 border-gray-200 rounded-xl
            focus:outline-none focus:border-primary transition-colors;
     -moz-appearance: textfield;
     appearance: textfield;
-    line-height: 5rem; /* h-20 = 5rem, zorgt voor verticale centrering */
+    line-height: 4rem; /* h-16 = 4rem, zorgt voor verticale centrering */
     padding: 0;
   }
   .score-input::-webkit-inner-spin-button,

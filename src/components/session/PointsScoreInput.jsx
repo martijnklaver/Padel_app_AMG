@@ -73,7 +73,7 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <input
-            type="number"
+            type="number" inputMode="numeric" pattern="[0-9]*"
             min="0"
             value={s1}
             onChange={(e) => setS1(e.target.value)}
@@ -82,7 +82,7 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
           />
           <span className="text-gray-400 font-bold text-xl px-0.5">–</span>
           <input
-            type="number"
+            type="number" inputMode="numeric" pattern="[0-9]*"
             min="0"
             value={s2}
             onChange={(e) => setS2(e.target.value)}
@@ -114,6 +114,9 @@ export default function PointsScoreInput({ scheduleRow, session, players, nickna
         onChange={setPoppers}
       />
 
+      {(s1 === '' || s2 === '') && !saving && (
+        <p className="text-xs text-gray-500 text-center mt-2">Vul beide scores in om op te slaan</p>
+      )}
       <button
         onClick={handleSave}
         disabled={s1 === '' || s2 === '' || saving}

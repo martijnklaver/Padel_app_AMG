@@ -246,7 +246,7 @@ export default function EndSessionScreen({ session, players, onBack, onEdit, onR
             <div>
               <p className="font-bold text-gray-900 text-sm">{popperRanking[0].name}</p>
               <p className="text-xs text-gray-500 mb-1">{popperRanking[0].total} poppers</p>
-              <span className="text-[11px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
                 Poppermeister 🏆
               </span>
             </div>

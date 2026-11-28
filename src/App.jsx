@@ -28,11 +28,6 @@ export default function App() {
       supabase.from('sessions').select('*').eq('is_active', true).limit(1).maybeSingle(),
     ])
 
-    // Diagnostiek: log avatar status en storage bucket
-    console.log('[avatar] players:', playersData?.map(p => ({ id: p.id, name: p.name, avatar_url: p.avatar_url })))
-    supabase.storage.from('avatars').list().then(({ data: files, error }) => {
-      console.log('[avatar] storage bucket bestanden:', files, 'error:', error)
-    })
 
     setPlayers(playersData ?? [])
     preloadAvatars(playersData ?? [])
@@ -186,7 +181,6 @@ export default function App() {
             session={activeSession}
             players={players}
             onSessionEnd={handleSessionEnd}
-            onBack={() => setActiveTab('home')}
             onPlayersUpdated={setPlayers}
           />
         )
@@ -203,7 +197,7 @@ export default function App() {
     }
 
     if (activeTab === 'insights') {
-      return <InsightsScreen players={players} onBack={() => setActiveTab('home')} />
+      return <InsightsScreen players={players} />
     }
 
     if (activeTab === 'settings') {
@@ -227,11 +221,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex-1 pb-20 md:pb-0 md:pt-16 overflow-auto">
+      <div className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 md:pt-16 overflow-auto">
         {renderContent()}
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 md:bottom-auto md:top-0 bg-white border-t md:border-t-0 md:border-b border-gray-200 z-50 flex md:px-6">
+      <nav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="fixed bottom-0 left-0 right-0 md:bottom-auto md:top-0 bg-white border-t md:border-t-0 md:border-b border-gray-200 z-50 flex md:px-6">
         <div className="hidden md:flex items-center px-4 mr-4 font-bold text-gray-900 text-base shrink-0">
           🎾 Padelapp voor de boys
         </div>

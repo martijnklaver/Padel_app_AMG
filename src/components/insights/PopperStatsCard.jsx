@@ -13,7 +13,7 @@ export default function PopperStatsCard({ players, sessions, matches, poppers })
   if (datePoppers.length === 0) {
     return (
       <div className="card">
-        <h3 className="font-semibold text-gray-700 mb-2">🎾 Popper stats</h3>
+        <h3 className="font-semibold text-gray-700 mb-2">🎾 Poppers</h3>
         <p className="text-gray-400 text-sm">Geen poppers in deze sessies</p>
       </div>
     )
@@ -74,7 +74,7 @@ export default function PopperStatsCard({ players, sessions, matches, poppers })
 
   return (
     <div className="card">
-      <h3 className="font-semibold text-gray-700 mb-4">🎾 Popper stats</h3>
+      <h3 className="font-semibold text-gray-700 mb-4">🎾 Poppers</h3>
 
       {/* Onderdeel 1: Overall ranking */}
       {overallRanking.length > 0 && (
@@ -83,7 +83,7 @@ export default function PopperStatsCard({ players, sessions, matches, poppers })
           <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
             <PlayerAvatar player={overallRanking[0]} size={40} />
             <div>
-              <p className="text-[10px] font-semibold text-amber-600 uppercase tracking-wide mb-0.5">🏆 Poppermeister</p>
+              <p className="text-xs font-semibold text-amber-600 uppercase tracking-wide mb-0.5">🏆 Poppermeister</p>
               <p className="font-bold text-gray-900 text-sm">{overallRanking[0].name}</p>
               <p className="text-xs text-gray-500">
                 {overallRanking[0].total} poppers · {overallRanking[0].avg} per potje
