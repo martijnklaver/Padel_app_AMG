@@ -60,7 +60,7 @@ export default function PrintScreen({ listId }: { listId: string }) {
           </p>
         </header>
 
-        <h2 className="font-bold text-base mb-1.5">Saldi sinds de laatste verrekening</h2>
+        <h2 className="font-bold text-base mb-1.5">Wie moet er betalen?</h2>
         <table className="w-full mb-5 border-collapse">
           <tbody>
             {list.participant_ids.map((id) => (

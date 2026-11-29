@@ -3,7 +3,7 @@
 // en het activiteitenlog (wie deed wat, wanneer)
 import { useEffect, useState } from 'react'
 import { useApp } from '../store'
-import { goBack } from '../router'
+import { goBack, navigate } from '../router'
 import { Avatar, Button, Card, EMOJIS, Empty, Label, Page, TopBar } from '../ui/ui'
 import { fmtPct } from '../lib/split'
 import { useConfirm } from '../ui/confirm'
@@ -110,7 +110,12 @@ function Settings({ list }: { list: List }) {
         <CoinSection list={list} />
         <ExportSection list={list} />
 
-        <Button kind={list.archived ? 'primary' : 'ghost'} className="w-full mt-8" onClick={archive}>
+        {/* andere lijsten: bewust hier, de app opent altijd in de laatst gebruikte lijst */}
+        <Button kind="ghost" className="w-full mt-8" onClick={() => navigate('/lijsten')}>
+          📂 Andere lijsten
+        </Button>
+
+        <Button kind={list.archived ? 'primary' : 'ghost'} className="w-full mt-3" onClick={archive}>
           {list.archived ? 'Haal uit het archief' : '🗄️ Archiveer lijst'}
         </Button>
 

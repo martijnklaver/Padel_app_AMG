@@ -1,7 +1,8 @@
-// Scherm 2: lijstdetail met tabs Transacties | Saldi | Verrekeningen | Inzichten | Foto's
-import { useState } from 'react'
+// Scherm 2: lijstdetail met tabs Transacties | Wie moet er betalen? | Inzichten | Verrekeningen | Foto's
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../store'
 import { goBack, navigate } from '../router'
+import { homeUrl } from '../../../shared/authStorage'
 import { balances, myShare, netPosition, openPayments, totalSpent } from '../lib/balance'
 import { shareText } from '../lib/settle'
 import { Avatar, BalanceText, Button, Card, Empty, Fab, Label, Money, Page, Sheet, TopBar, haptic, niceDate } from '../ui/ui'
@@ -9,6 +10,7 @@ import { useConfirm } from '../ui/confirm'
 import { Chip, Photo, TabBar } from '../ui/media'
 import { EMPTY_FILTER, isFiltering, matches, type TxFilter } from '../lib/filter'
 import InsightsTab from './InsightsTab'
+import { canSpeak, speak } from '../lib/speech'
 import PhotosTab from './PhotosTab'
 import type { List, Settlement, Transaction } from '../lib/types'
 
@@ -45,10 +47,10 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
           </>
         }
         left={
-          // bewust onopvallend: bijna alles gebeurt in één lijst
-          <button onClick={() => navigate('/lijsten')} className="w-11 h-11 -ml-1.5 rounded-full flex items-center justify-center text-xl text-gray-500 active:bg-gray-100" aria-label="Alle lijsten" title="Alle lijsten">
-            ☰
-          </button>
+          // in één tik terug naar de startpagina; andere lijsten staan in de instellingen
+          <a href={homeUrl()} className="w-11 h-11 -ml-1.5 rounded-full flex items-center justify-center text-2xl text-gray-700 active:bg-gray-100" aria-label="Terug naar Haarlem Boys" title="Haarlem Boys">
+            ←
+          </a>
         }
         right={
           <button onClick={() => navigate(`/lijst/${list.id}/instellingen`)} className="w-11 h-11 rounded-full text-xl active:bg-gray-100" aria-label="Instellingen">
@@ -69,7 +71,8 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
           onChange={setTab}
           tabs={[
             { value: 'transacties', label: 'Transacties' },
-            { value: 'saldi', label: 'Saldi' },
+            { value: 'saldi', label: 'Wie moet er betalen?' },
+            { value: 'inzichten', label: 'Inzichten' },
             {
               value: 'verrekeningen',
               label: (
@@ -83,7 +86,6 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
                 </>
               ),
             },
-            { value: 'inzichten', label: 'Inzichten' },
             { value: 'fotos', label: "Foto's" },
           ]}
         />
@@ -262,21 +264,55 @@ function TxRow({ tx, showDate }: { tx: Transaction; showDate?: boolean }) {
   )
 }
 
-// ─── Saldi ───────────────────────────────────────────────────────────────────
+// ─── Wie moet er betalen? ────────────────────────────────────────────────────
 function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[]; settlements: Settlement[] }) {
-  const { player, me } = useApp()
+  const { player, me, name } = useApp()
   const open = txs.filter((t) => !t.settlement_id)
   const bal = balances(open, list.participant_ids)
   const max = Math.max(1, ...Object.values(bal).map(Math.abs))
   const pending = openPayments(settlements)
   const allZero = Object.values(bal).every((v) => v === 0)
+  // van laag naar hoog: wie het meest moet betalen bovenaan (gelijk = volgorde in de lijst)
+  const order = [...list.participant_ids].sort((a, b) => (bal[a] ?? 0) - (bal[b] ?? 0))
+  const payer = (bal[order[0]] ?? 0) < 0 ? order[0] : null
+  const line = payer ? `${name(payer)} betaalt de schade!` : null
+
+  // bij het openen van dit tabblad één keer omroepen (alleen na een tik: browsers
+  // laten spraak niet zomaar afspelen)
+  const spoken = useRef(false)
+  useEffect(() => {
+    if (!line || spoken.current) return
+    spoken.current = true
+    const active = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true
+    if (active) speak(line)
+  }, [line])
 
   return (
     <>
+      {payer && (
+        <Card className="p-4 mb-4 border-min/30 bg-red-50">
+          <div className="flex items-center gap-3">
+            <Avatar player={player(payer)} size={56} ring="#fff" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xl font-black leading-tight">
+                {name(payer)} betaalt de schade! <span aria-hidden>💸</span>
+              </p>
+              <p className="text-sm text-min font-semibold mt-0.5">
+                moet <Money cents={-(bal[payer] ?? 0)} /> betalen
+              </p>
+            </div>
+            {canSpeak() && (
+              <button onClick={() => speak(line!)} className="w-11 h-11 rounded-full bg-white border border-red-200 text-xl shrink-0 active:bg-red-100" aria-label={`Lees voor: ${line}`}>
+                🔊
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
       <Card className="p-4">
         <p className="text-xs text-gray-500 mb-3">Saldo sinds de laatste verrekening: wat iemand betaalde min zijn aandeel.</p>
         <div className="grid gap-3">
-          {list.participant_ids.map((id) => {
+          {order.map((id) => {
             const v = bal[id] ?? 0
             const w = (Math.abs(v) / max) * 50
             return (
@@ -322,7 +358,7 @@ function SettlementsTab({ list, settlements }: { list: List; settlements: Settle
   if (!settlements.length)
     return (
       <Empty icon="🤝" title="Nog niet verrekend">
-        Op het tabblad Saldi reken je uit wie wat aan wie moet betalen.
+        Op het tabblad "Wie moet er betalen?" reken je uit wie wat aan wie moet betalen.
       </Empty>
     )
   return (

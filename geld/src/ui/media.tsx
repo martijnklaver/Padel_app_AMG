@@ -60,7 +60,8 @@ export function Lightbox({ path, alt, onClose, children }: { path: string | null
 }
 
 // Knop die de camera of de fotobibliotheek opent en de foto verkleind teruggeeft
-export function PhotoButton({ onPick, children, className = '', disabled }: { onPick: (image: Blob) => void; children: ReactNode; className?: string; disabled?: boolean }) {
+// camera: opent direct de camera (achterkant) in plaats van de fotobibliotheek
+export function PhotoButton({ onPick, children, className = '', disabled, camera }: { onPick: (image: Blob) => void; children: ReactNode; className?: string; disabled?: boolean; camera?: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const { run } = useApp()
@@ -73,6 +74,7 @@ export function PhotoButton({ onPick, children, className = '', disabled }: { on
         ref={ref}
         type="file"
         accept="image/*"
+        capture={camera ? 'environment' : undefined}
         className="hidden"
         onChange={async (e) => {
           const file = e.target.files?.[0]

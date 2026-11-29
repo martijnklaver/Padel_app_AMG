@@ -182,6 +182,11 @@ function Editor({ list, existing, source, initialType }: { list: List; existing?
   const settleAmount = () => {
     if (expression && typed !== null) setAmountText(unit === 'coin' ? centsToInput(typed).replace(/,00$/, '') : centsToInput(typed))
   }
+  // bonnetje toevoegen: bij een bestaande transactie meteen opslaan, anders bij "Toevoegen"
+  const addPhoto = async (blob: Blob) => {
+    if (existing) await api.addAttachment(existing, blob)
+    else setPending((xs) => [...xs, { blob, url: URL.createObjectURL(blob) }])
+  }
   // wisselen tussen euro's en munten: hetzelfde bedrag, andere eenheid
   const switchUnit = (u: 'euro' | 'coin') => {
     if (u === unit || !coin) return
@@ -453,16 +458,23 @@ function Editor({ list, existing, source, initialType }: { list: List; existing?
                 </div>
               ))}
               {!readOnly && (
-                <PhotoButton
-                  className="aspect-square rounded-xl border-2 border-dashed border-gray-300 text-gray-600 text-sm font-semibold flex flex-col items-center justify-center gap-0.5 active:bg-gray-100"
-                  onPick={async (blob) => {
-                    if (existing) await api.addAttachment(existing, blob)
-                    else setPending((xs) => [...xs, { blob, url: URL.createObjectURL(blob) }])
-                  }}
-                >
-                  <span className="text-2xl" aria-hidden>📷</span>
-                  Foto
-                </PhotoButton>
+                <>
+                  <PhotoButton
+                    camera
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-300 text-gray-600 text-sm font-semibold flex flex-col items-center justify-center gap-0.5 active:bg-gray-100"
+                    onPick={addPhoto}
+                  >
+                    <span className="text-2xl" aria-hidden>📷</span>
+                    Maak foto
+                  </PhotoButton>
+                  <PhotoButton
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-300 text-gray-600 text-sm font-semibold flex flex-col items-center justify-center gap-0.5 active:bg-gray-100"
+                    onPick={addPhoto}
+                  >
+                    <span className="text-2xl" aria-hidden>🖼️</span>
+                    Galerij
+                  </PhotoButton>
+                </>
               )}
             </div>
             {readOnly && !existing?.attachments.length && <p className="text-sm text-gray-500">Geen bonnetjes.</p>}
