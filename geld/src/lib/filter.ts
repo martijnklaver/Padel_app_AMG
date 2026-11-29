@@ -1,5 +1,6 @@
 // Zoeken en filteren in de transacties van een lijst
 import type { Transaction } from './types'
+import { canonicalCategory } from './categories'
 
 export type TxFilter = {
   text: string
@@ -28,7 +29,7 @@ export function matches(t: Transaction, f: TxFilter, nameOf: (id: string) => str
     const byAmount = /^\d+([.,]\d*)?$/.test(q) && amount.startsWith(q.replace(',', '.'))
     if (!byText && !byAmount) return false
   }
-  if (f.categories.length && !f.categories.includes(t.category ?? '')) return false
+  if (f.categories.length && !f.categories.includes(canonicalCategory(t.category) ?? '')) return false
   if (f.people.length) {
     const involved = [t.payer_id, t.to_id, ...t.shares.filter((s) => s.amount_cents > 0).map((s) => s.player_id)]
     if (!f.people.some((p) => involved.includes(p))) return false

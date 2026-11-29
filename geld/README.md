@@ -37,7 +37,7 @@ padel-lijst met een eerdere verrekening. Werkt alleen lokaal (`npm run dev`), no
 
 ## Fase 3 + 4
 
-- **Categorieën** met icoon (boodschappen, eten & drinken, vervoer, verblijf, uitjes, overig) plus eigen categorieën per lijst; bij een nieuwe uitgave raadt de app de categorie uit de omschrijving
+- **Categorieën** met icoon (Dinertjes & Drankjes, Padel & Play, Vakantie & Vervoer, Kado's & Kaartjes, Boodschappen & Bites, Overig & Ongein) plus eigen categorieën per lijst. Oude categorieën (uitjes, vervoer, verblijf) vallen automatisch onder hun opvolger; bij een nieuwe uitgave raadt de app de categorie uit de omschrijving
 - **Bonnetjes**: foto's bij een transactie (camera of fotobibliotheek, verkleind tot max. 1600 px), en een tab **Foto's** met alle bonnetjes van de lijst
 - **Zoeken en filteren** op tekst (ook op naam en bedrag), categorie, deelnemer en periode, over alle periodes heen
 - **Inzichten**: totaal uitgegeven, verdeling per categorie en per deelnemer betaald tegenover aandeel

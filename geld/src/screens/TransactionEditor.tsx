@@ -9,7 +9,7 @@ import { fmtPct, split } from '../lib/split'
 import { Avatar, Button, Card, Empty, Label, Money, Page, Segmented, TopBar, haptic, todayIso } from '../ui/ui'
 import { useConfirm } from '../ui/confirm'
 import { Chip, Lightbox, Photo, PhotoButton, REACTIONS } from '../ui/media'
-import { guessCategory } from '../lib/categories'
+import { canonicalCategory, guessCategory } from '../lib/categories'
 import { EVERY_LABEL, occurrence } from '../lib/recurring'
 import type { List, SplitMethod, Template, Transaction, TxType } from '../lib/types'
 
@@ -77,7 +77,7 @@ function Editor({ list, existing, source, initialType }: { list: List; existing?
   const [inputs, setInputs] = useState<Inputs>(() => initialInputs(order, base))
   const [note, setNote] = useState(base?.note ?? '')
   // categorie: bij een nieuwe uitgave raden we hem uit de omschrijving, tot je zelf kiest
-  const [category, setCategory] = useState<string | null>(base?.category ?? null)
+  const [category, setCategory] = useState<string | null>(canonicalCategory(base?.category ?? null))
   const [catChosen, setCatChosen] = useState(!!base)
   // munt-modus: nieuwe bedragen standaard in munten
   const [unit, setUnit] = useState<'euro' | 'coin'>(coin && !base ? 'coin' : 'euro')

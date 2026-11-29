@@ -58,7 +58,7 @@ describe('zoeken en filteren', () => {
   })
   it('op categorie, deelnemer en periode', () => {
     expect(matches(t, { ...EMPTY_FILTER, categories: ['eten'] }, nameOf)).toBe(true)
-    expect(matches(t, { ...EMPTY_FILTER, categories: ['vervoer'] }, nameOf)).toBe(false)
+    expect(matches(t, { ...EMPTY_FILTER, categories: ['vakantie'] }, nameOf)).toBe(false)
     expect(matches(tx({ category: null }), { ...EMPTY_FILTER, categories: [''] }, nameOf)).toBe(true)
     expect(matches(t, { ...EMPTY_FILTER, people: ['kay'] }, nameOf)).toBe(true) // deelt mee
     expect(matches(t, { ...EMPTY_FILTER, people: ['joep'] }, nameOf)).toBe(false)
@@ -101,9 +101,22 @@ describe('CSV-export', () => {
 describe('categorieën', () => {
   it('raadt de categorie uit de omschrijving', () => {
     expect(guessCategory('Boodschappen Jumbo')).toBe('boodschappen')
-    expect(guessCategory('Tanken heen')).toBe('vervoer')
-    expect(guessCategory('Baanhuur')).toBe('uitjes')
+    expect(guessCategory('Tanken heen')).toBe('vakantie')
+    expect(guessCategory('Huisje Durbuy')).toBe('vakantie')
+    expect(guessCategory('Baanhuur')).toBe('padel')
+    expect(guessCategory('Padel 29-3')).toBe('padel')
+    expect(guessCategory('Pils en bruin fruit')).toBe('eten')
+    expect(guessCategory('Cadeau voor Kay')).toBe('cadeau')
     expect(guessCategory('Iets anders')).toBe(null)
+  })
+  it('oude categorieën vallen onder hun opvolger, ook bij filteren', () => {
+    const all = categoriesFor('l', [])
+    expect(categoryInfo('uitjes', all).name).toBe('Padel & Play')
+    expect(categoryInfo('vervoer', all).key).toBe('vakantie')
+    expect(categoryInfo('verblijf', all).key).toBe('vakantie')
+    expect(categoryInfo('eten', all).name).toBe('Dinertjes & Drankjes')
+    expect(matches(tx({ category: 'uitjes' }), { ...EMPTY_FILTER, categories: ['padel'] }, nameOf)).toBe(true)
+    expect(all).toHaveLength(6) // geen eigen categorieën: precies de zes standaard
   })
   it('eigen categorieën van een lijst komen na de standaard; onbekend = geen categorie', () => {
     const all = categoriesFor('l', [{ id: 'c1', list_id: 'l', name: 'Merch', icon: '👕' }, { id: 'c2', list_id: 'x', name: 'Ander', icon: '🏷️' }])
