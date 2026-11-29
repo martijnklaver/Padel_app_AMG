@@ -153,6 +153,12 @@
 @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-26px); } }
 @keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
 @keyframes pumpdown { 0% { transform: translateY(0); } 45% { transform: translateY(16px); } 100% { transform: translateY(0); } }
+@keyframes rattle {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(calc(var(--amp, 1) * -1px), calc(var(--amp, 1) * 0.5px)) rotate(calc(var(--amp, 1) * -0.5deg)); }
+  50% { transform: translate(calc(var(--amp, 1) * 1px), calc(var(--amp, 1) * -0.5px)) rotate(calc(var(--amp, 1) * 0.5deg)); }
+  75% { transform: translate(calc(var(--amp, 1) * -0.6px), calc(var(--amp, 1) * -0.4px)) rotate(0); }
+}
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-8px) rotate(2deg); }

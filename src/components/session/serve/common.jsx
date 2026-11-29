@@ -172,11 +172,20 @@ export async function announce(nickname) {
 // ─── Vakken voor multi-touch games ──────────────────────────────────────────
 // Iedere speler heeft een eigen vak; iedereen tikt tegelijk op zijn eigen vak.
 // Pointer-events werken met meerdere vingers tegelijk op verschillende vakken.
+// Vakken volgen de opstelling van de startpagina: team 1 links (eerste speler
+// boven, tweede onder), team 2 rechts. Zo weet iedereen waar hij moet zitten.
+export const seatGrid = (n) => ({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gridTemplateRows: `repeat(${Math.max(1, Math.ceil(n / 2))}, auto)`,
+  gridAutoFlow: n > 2 ? 'column' : 'row',
+})
+
 export function TouchZones({ candidates, onTap, renderZone, zoneStyle, className = '' }) {
   return (
     <div
-      className={`grid grid-cols-2 gap-3 w-full max-w-sm select-none ${className}`}
-      style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+      className={`gap-3 w-full max-w-sm select-none ${className}`}
+      style={{ ...seatGrid(candidates.length), touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {candidates.map((p, i) => (

@@ -226,7 +226,8 @@ export function BarGame({ candidates, onResult }) {
       )
       posRef.current = p
       setPos(p)
-      if (t > 7000) return finish(stale)
+      // geen tijdslimiet: doorgaan tot iedereen zijn bal heeft gestopt
+      if (candidates.every((c) => stopsRef.current[c.id] !== undefined)) return
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
@@ -401,6 +402,15 @@ function collideCircle(b, cx, cy, r, e, jitter = 0) {
 }
 
 export function MarbleGame({ candidates, onResult }) {
+  // eerste letter op de knikker; twee letters als twee namen hetzelfde beginnen
+  const initials = Object.fromEntries(
+    candidates.map((c) => {
+      const first = (n) => (n || '?').charAt(0).toUpperCase()
+      const clash = candidates.some((o) => o.id !== c.id && first(o.name) === first(c.name))
+      const name = c.name || '?'
+      return [c.id, clash ? name.charAt(0).toUpperCase() + name.charAt(1).toLowerCase() : first(name)]
+    })
+  )
   const boardRef = useRef(null)
   const [W, setW] = useState(0)
   const [balls, setBalls] = useState([])
@@ -634,8 +644,16 @@ export function MarbleGame({ candidates, onResult }) {
                 zIndex: isLead || isWin ? 3 : 2,
               }}
             >
-              <div className="w-full h-full rounded-full overflow-hidden" style={{ transform: `rotate(${b.rot}rad)` }}>
-                <PlayerAvatar player={c} size={MB_R * 2} />
+              {/* gekleurde knikker met de eerste letter: foto's zijn te klein om te herkennen */}
+              <div
+                className="w-full h-full rounded-full flex items-center justify-center font-black text-white leading-none"
+                style={{
+                  background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), ${COLORS[idx % COLORS.length]} 45%, rgba(0,0,0,.35))`,
+                  fontSize: initials[b.id].length > 1 ? 11 : 15,
+                  textShadow: '0 1px 2px rgba(0,0,0,.6)',
+                }}
+              >
+                {initials[b.id]}
               </div>
               {(isLead || isWin) && <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-sm">👑</span>}
             </div>
@@ -1320,7 +1338,6 @@ export function BandejaGame({ candidates, onResult }) {
 // moment knalt de dop eraf en vliegen de ballen eruit. Na 6 seconden wint de
 // koker met de meeste druk die nog heel is. Gaat hij trillen? Dan zit je dicht bij de knal…
 // ════════════════════════════════════════════════════════════════════════════
-const PUMP_MS = 6000
 const TUBE_BALLS = 5 // zoveel ballen passen er in een volle koker
 
 export function PumpGame({ candidates, onResult }) {
@@ -1329,45 +1346,54 @@ export function PumpGame({ candidates, onResult }) {
   const [size, setSize] = useState({}) // id -> 0..100: opgebouwde druk
   const [popped, setPopped] = useState({}) // id -> true
   const [strokes, setStrokes] = useState({}) // id -> aantal pompslagen (voor het pompje)
-  const [left, setLeft] = useState(PUMP_MS)
+  const [stopped, setStopped] = useState({}) // id -> true: durft niet meer
   const [winner, setWinner] = useState(null)
   const sizeRef = useRef({})
   const poppedRef = useRef({})
   const limitRef = useRef({})
+  const warnRef = useRef({}) // hoe ver vóór de knal het rammelen begint
+  const [danger, setDanger] = useState({}) // id -> 0..1: hoe dicht bij de knal
+  const dangerRef = useRef({})
+  const stoppedRef = useRef({})
   const runningRef = useRef(false)
+  const doneRef = useRef(null) // roep aan als iedereen gestopt of geknald is
   const { begin } = useGameGuard()
+
+  // klaar zodra elke speler gestopt is of zijn dop eraf heeft geknald
+  const checkDone = () => {
+    if (candidates.every((c) => poppedRef.current[c.id] || stoppedRef.current[c.id])) doneRef.current?.()
+  }
 
   useEffect(() => {
     const stale = begin()
-    let raf
     ;(async () => {
       for (let round = 1; ; round++) {
         // geheime knalgrens per speler
         limitRef.current = Object.fromEntries(candidates.map((c) => [c.id, 40 + Math.random() * 60]))
+        warnRef.current = Object.fromEntries(candidates.map((c) => [c.id, 12 + Math.random() * 8]))
+        dangerRef.current = {}
+        setDanger({})
         sizeRef.current = {}
         poppedRef.current = {}
+        stoppedRef.current = {}
         setSize({})
         setPopped({})
-        setLeft(PUMP_MS)
+        setStopped({})
         await countdown(setLabel, 3)
         if (stale()) return
+        // geen tijdslimiet: pompen tot iedereen gestopt of geknald is
+        const allDone = new Promise((r) => { doneRef.current = r })
         runningRef.current = true
         setRunning(true)
-        const start = performance.now()
-        const tick = () => {
-          const l = PUMP_MS - (performance.now() - start)
-          // alleen verversen als het getoonde getal (tienden) verandert
-          setLeft((prev) => (Math.ceil(prev / 100) === Math.ceil(Math.max(0, l) / 100) ? prev : Math.max(0, l)))
-          if (l > 0 && !stale()) raf = requestAnimationFrame(tick)
-        }
-        raf = requestAnimationFrame(tick)
-        await sleep(PUMP_MS)
+        await allDone
+        doneRef.current = null
+        await sleep(400)
         if (stale()) return
         runningRef.current = false
         setRunning(false)
         beep(440, 300, 'square', 0.1)
 
-        const alive = candidates.filter((c) => !poppedRef.current[c.id])
+        const alive = candidates.filter((c) => !poppedRef.current[c.id] && stoppedRef.current[c.id])
         if (alive.length) {
           const best = Math.max(...alive.map((c) => sizeRef.current[c.id] || 0))
           const w = pick(alive.filter((c) => (sizeRef.current[c.id] || 0) === best))
@@ -1383,31 +1409,54 @@ export function PumpGame({ candidates, onResult }) {
         if (stale()) return
       }
     })()
-    return () => cancelAnimationFrame(raf)
+    return () => { doneRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const stop = (p) => {
+    if (!runningRef.current || poppedRef.current[p.id] || stoppedRef.current[p.id]) return
+    stoppedRef.current = { ...stoppedRef.current, [p.id]: true }
+    setStopped(stoppedRef.current)
+    beep(520, 120, 'triangle', 0.08)
+    navigator.vibrate?.(20)
+    checkDone()
+  }
+
   const pump = (p) => {
-    if (!runningRef.current || poppedRef.current[p.id]) return
+    if (!runningRef.current || poppedRef.current[p.id] || stoppedRef.current[p.id]) return
     setStrokes((st) => ({ ...st, [p.id]: (st[p.id] || 0) + 1 }))
     const prev = sizeRef.current[p.id] || 0
-    const next = Math.min(100, prev + 3 + Math.random() * 2.5)
-    if (next >= limitRef.current[p.id]) {
+    const limit = limitRef.current[p.id]
+    const warn = warnRef.current[p.id]
+    // vlak voor de knal: elke pompslag levert minder druk op (het wordt
+    // zwaarder), zodat de koker een paar tikken blijft rammelen
+    const dist = limit - prev
+    const slow = dist < warn ? Math.max(0.3, dist / warn) : 1
+    const next = Math.min(100, prev + Math.max(0.8, (3 + Math.random() * 2.5) * slow))
+    if (next >= limit) {
       poppedRef.current = { ...poppedRef.current, [p.id]: true }
       setPopped(poppedRef.current)
       boom()
       navigator.vibrate?.(120)
+      checkDone()
       return
     }
     sizeRef.current = { ...sizeRef.current, [p.id]: next }
     setSize(sizeRef.current)
-    beep(300 + next * 6, 30, 'sine', 0.05)
+    const d = limit - next < warn ? Math.min(1, 1 - (limit - next) / warn) : 0
+    dangerRef.current = { ...dangerRef.current, [p.id]: d }
+    setDanger(dangerRef.current)
+    if (d > 0) {
+      // rammelen: de koker kraakt, steeds harder
+      beep(140 + Math.random() * 60, 70, 'square', 0.04 + d * 0.05)
+      navigator.vibrate?.(15 + Math.round(d * 40))
+    } else beep(300 + next * 6, 30, 'sine', 0.05)
   }
 
   return (
     <div className="flex flex-col items-center gap-4 w-full">
       <p className="text-2xl font-extrabold h-9 text-center">
-        {running ? `Oppompen! ${formatSec(left, 1)}` : label}
+        {running ? 'Pompen! Stop op tijd ✋' : label}
       </p>
       <TouchZones
         candidates={candidates}
@@ -1420,20 +1469,58 @@ export function PumpGame({ candidates, onResult }) {
         renderZone={(p, i) => {
           const s = size[p.id] || 0
           const isPopped = popped[p.id]
-          // dicht bij de knalgrens: de koker gaat trillen
-          const nervous = running && !isPopped && s > limitRef.current[p.id] - 12
-          // drukmeter: groen → oranje → rood naarmate er meer druk op staat
-          const gauge = s < 45 ? '#22c55e' : s < 75 ? '#f59e0b' : '#ef4444'
+          const isStopped = stopped[p.id]
+          // dicht bij de knalgrens: de koker rammelt, steeds harder
+          const d = isPopped ? 0 : danger[p.id] || 0
+          const nervous = running && !isStopped && d > 0
+          const amp = 1 + d * 4
+          // drukmeter: groen zolang het veilig is, oranje bij rammelen, rood vlak voor de knal
+          const gauge = d === 0 ? '#22c55e' : d < 0.55 ? '#f59e0b' : '#ef4444'
+          const bar = ((s / 100) * 4).toFixed(1).replace('.', ',')
           return (
-            <div className="flex flex-col items-center justify-end h-full w-full pb-2 pointer-events-none">
+            <div
+              className="relative flex flex-col items-center justify-end h-full w-full pb-2 pointer-events-none"
+              style={{ background: d > 0 ? `radial-gradient(circle at 50% 60%, rgba(239,68,68,${0.12 + d * 0.3}), transparent 70%)` : undefined }}
+            >
+              {/* waarschuwing: hoe dichter bij de knal, hoe feller */}
+              {d > 0 && !isStopped && (
+                <span
+                  className="absolute top-1.5 left-1.5 text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+                  style={{ background: d < 0.55 ? '#f59e0b' : '#ef4444', color: '#111', animation: d >= 0.55 ? 'craterglow .5s ease-in-out infinite' : 'none' }}
+                >
+                  {d < 0.55 ? '⚠️ Rammelt…' : '💥 Bijna!'}
+                </span>
+              )}
+              {/* stoppen: je druk blijft staan, maar je mag niet meer pompen */}
+              {running && !isPopped && (
+                isStopped ? (
+                  <span className="absolute top-1.5 right-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15">✋ gestopt</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="absolute top-1.5 right-1.5 pointer-events-auto text-xs font-extrabold px-2.5 py-1 rounded-full bg-white text-slate-900 shadow"
+                    onPointerDown={(e) => {
+                      e.stopPropagation()
+                      e.preventDefault()
+                      stop(p)
+                    }}
+                  >
+                    ✋ Stop
+                  </button>
+                )
+              )}
               <div className="flex-1 flex items-end justify-center">
-                <div className="relative flex flex-col items-center" style={{ animation: nervous ? 'quake .12s linear infinite' : 'none' }}>
+                <div
+                  className="relative flex flex-col items-center"
+                  style={{ '--amp': amp, animation: nervous ? `rattle ${(0.2 - d * 0.12).toFixed(3)}s linear infinite` : 'none' }}
+                >
                   {/* dop: vliegt eraf bij een knal */}
                   <div
                     className="w-[52px] h-3 rounded-t-md"
                     style={{
                       background: COLORS[i % COLORS.length],
-                      transform: isPopped ? 'translate(18px, -70px) rotate(70deg)' : 'none',
+                      // dop komt al een beetje omhoog als het bijna knalt
+                      transform: isPopped ? 'translate(18px, -70px) rotate(70deg)' : `translateY(${-d * 5}px)`,
                       opacity: isPopped ? 0 : 1,
                       transition: 'transform .5s ease-out, opacity .5s .2s',
                     }}
@@ -1450,7 +1537,15 @@ export function PumpGame({ candidates, onResult }) {
                   >
                     {!isPopped &&
                       Array.from({ length: TUBE_BALLS }).map((_, k) => (
-                        <PadelBall key={k} size={23} style={{ marginBottom: 1 }} />
+                        <PadelBall
+                          key={k}
+                          size={23}
+                          style={{
+                            marginBottom: 1,
+                            '--amp': amp * 0.6,
+                            animation: nervous ? `rattle ${(0.16 - d * 0.08 + k * 0.013).toFixed(3)}s linear infinite` : 'none',
+                          }}
+                        />
                       ))}
                   </div>
                   {/* pompje links van de koker: de hendel gaat bij elke tik omlaag */}
@@ -1471,11 +1566,15 @@ export function PumpGame({ candidates, onResult }) {
                     </svg>
                   </div>
                   {/* drukmeter naast de koker */}
-                  <div className="absolute -right-4 bottom-0 w-2 rounded-full bg-white/15 overflow-hidden" style={{ height: TUBE_BALLS * 24 + 6 }}>
+                  <div className="absolute -right-5 bottom-0 w-3 rounded-full bg-white/15 overflow-hidden" style={{ height: TUBE_BALLS * 24 + 6 }}>
                     <div
                       className="absolute inset-x-0 bottom-0 rounded-full"
-                      style={{ height: `${isPopped ? 0 : s}%`, background: gauge, transition: 'height .08s, background .2s' }}
+                      style={{ height: `${isPopped ? 0 : s}%`, background: gauge, boxShadow: d > 0 ? `0 0 8px ${gauge}` : 'none', transition: 'height .08s, background .2s' }}
                     />
+                    {/* streepjes per bar */}
+                    {[25, 50, 75].map((y) => (
+                      <div key={y} className="absolute inset-x-0 h-px bg-white/40" style={{ bottom: `${y}%` }} />
+                    ))}
                   </div>
                   {isPopped && (
                     <>
@@ -1490,7 +1589,12 @@ export function PumpGame({ candidates, onResult }) {
                   )}
                 </div>
               </div>
-              <span className={`text-sm font-bold ${isPopped ? 'line-through text-white/50' : ''}`}>{p.name}</span>
+              <span className={`text-sm font-bold ${isPopped ? 'line-through text-white/50' : ''}`}>
+                {p.name}
+                {!isPopped && s > 0 && (
+                  <span className="ml-1.5 font-extrabold tabular-nums" style={{ color: gauge }}>{bar} bar</span>
+                )}
+              </span>
             </div>
           )
         }}
@@ -1535,7 +1639,9 @@ function wallPath(W, angle, speed) {
 }
 
 // hoek 0 = linksboven, 1 = rechtsboven, 2 = linksonder, 3 = rechtsonder
-const quadrantOf = (W, [x, y]) => (y < WB_H / 2 ? 0 : 2) + (x < W / 2 ? 0 : 1)
+// hoek = speler, zelfde opstelling als de startpagina:
+// 0 = linksboven, 1 = linksonder, 2 = rechtsboven, 3 = rechtsonder
+const quadrantOf = (W, [x, y]) => (x < W / 2 ? 0 : 2) + (y < WB_H / 2 ? 0 : 1)
 
 export function WallBallGame({ candidates, onResult }) {
   const boxRef = useRef(null)
@@ -1603,11 +1709,11 @@ export function WallBallGame({ candidates, onResult }) {
   const winner = winnerIdx !== null ? candidates[winnerIdx] : null
   const quadStyle = [
     { left: 12, top: 12, right: '50%', bottom: '50%' },
-    { left: '50%', top: 12, right: 12, bottom: '50%' },
     { left: 12, top: '50%', right: '50%', bottom: 12 },
+    { left: '50%', top: 12, right: 12, bottom: '50%' },
     { left: '50%', top: '50%', right: 12, bottom: 12 },
   ]
-  const labelPos = ['top-4 left-4', 'top-4 right-4 flex-row-reverse', 'bottom-4 left-4', 'bottom-4 right-4 flex-row-reverse']
+  const labelPos = ['top-4 left-4', 'bottom-4 left-4', 'top-4 right-4 flex-row-reverse', 'bottom-4 right-4 flex-row-reverse']
   const flashStyle = {
     top: { left: 0, right: 0, top: 0, height: 12 },
     bottom: { left: 0, right: 0, bottom: 0, height: 12 },

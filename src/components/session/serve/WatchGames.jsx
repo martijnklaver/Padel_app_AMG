@@ -1,7 +1,7 @@
 // Kijk-games: niemand hoeft iets aan te raken, gewoon genieten.
 import { useState, useEffect, useRef } from 'react'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-import { COLORS, PadelBall, beep, boom, luckyPick, shuffle, sleep, useGameGuard } from './common'
+import { COLORS, PadelBall, beep, boom, luckyPick, shuffle, seatGrid, sleep, useGameGuard } from './common'
 
 
 // ─── 💣 Bom ──────────────────────────────────────────────────────────────────
@@ -375,8 +375,8 @@ export function QuakeGame({ candidates, onResult }) {
   return (
     <div className="w-full max-w-sm flex flex-col items-center">
       <div
-        className="grid grid-cols-2 gap-x-6 gap-y-8 w-full"
-        style={{ animation: shaking ? 'quake 0.18s linear infinite' : 'none' }}
+        className="gap-x-6 gap-y-8 w-full"
+        style={{ ...seatGrid(candidates.length), animation: shaking ? 'quake 0.18s linear infinite' : 'none' }}
       >
         {candidates.map((c, i) => {
           const down = fallen[c.id]

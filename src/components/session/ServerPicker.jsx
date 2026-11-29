@@ -11,29 +11,39 @@ import { TargetGame, BarGame, MarbleGame, BallPickGame, VolcanoGame, BandejaGame
 // bij skill-games wint de beste, bij de rest het geluk.
 const METHODS = [
   { id: 'wheel', icon: '🎡', label: 'Terug naar De Koning', desc: 'Het rad draait, de tennisbal wijst de serveerder aan.' },
-  { id: 'finger', icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op het scherm en niet loslaten.' },
-  { id: 'reaction', icon: '⚡', label: 'Reactietest', desc: 'Tik op je vak zodra het groen wordt. De snelste serveert!' },
-  { id: 'stopwatch', icon: '⏱️', label: 'Stop op 5,00', desc: 'Stop je eigen stopwatch zo dicht mogelijk bij 5 seconden.' },
-  { id: 'tapsprint', icon: '👆', label: 'Tik-sprint', desc: 'Tik 3 seconden zo vaak mogelijk op je vak.' },
+  { id: 'finger', play: true, icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op het scherm en niet loslaten.' },
+  { id: 'reaction', play: true, icon: '⚡', label: 'Reactietest', desc: 'Tik op je vak zodra het groen wordt. De snelste serveert!' },
+  { id: 'stopwatch', play: true, icon: '⏱️', label: 'Stop op 5,00', desc: 'Stop je eigen stopwatch zo dicht mogelijk bij 5 seconden.' },
+  { id: 'tapsprint', play: true, icon: '👆', label: 'Tik-sprint', desc: 'Tik 3 seconden zo vaak mogelijk op je vak.' },
   { id: 'bomb', icon: '💣', label: 'Bom', desc: 'Kijk maar: wie het verst van de bom ligt, overleeft.' },
   { id: 'snail', icon: '🐌', label: 'Slakkenrace', desc: 'Kijk maar: de snelste slak serveert.' },
   { id: 'quake', icon: '🏚️', label: 'Aardbeving', desc: 'Kijk maar: welk huis blijft er staan?' },
-  { id: 'cards', icon: '🃏', label: 'Vier kaarten', desc: 'Kies om de beurt een kaart. Wie de 🎾 heeft, serveert.' },
-  { id: 'slot', icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel: twee keer dezelfde speler wint, max 3 keer trekken.', selfStart: true },
-  { id: 'suits', icon: '♠️', label: 'Kaartsoort', desc: 'Kies schoppen, harten, ruiten of klaveren. Op welke soort stopt het spel?' },
-  { id: 'target', icon: '🎯', label: 'Bal in het doel' },
-  { id: 'bar', icon: '📏', label: 'Raak de lijn' },
+  { id: 'cards', play: true, icon: '🃏', label: 'Vier kaarten', desc: 'Kies om de beurt een kaart. Wie de 🎾 heeft, serveert.' },
+  { id: 'slot', play: true, icon: '🎰', label: 'Gokkast', desc: 'Trek aan de hendel: twee keer dezelfde speler wint, max 3 keer trekken.', selfStart: true },
+  { id: 'suits', play: true, icon: '♠️', label: 'Kaartsoort', desc: 'Kies schoppen, harten, ruiten of klaveren. Op welke soort stopt het spel?' },
+  { id: 'target', play: true, icon: '🎯', label: 'Bal in het doel' },
+  { id: 'bar', play: true, icon: '📏', label: 'Raak de lijn' },
   { id: 'marble', icon: '🔵', label: 'Knikkerbaan' },
-  { id: 'pump', icon: '🥫', label: 'Ballen in de koker' },
+  { id: 'pump', play: true, icon: '🥫', label: 'Ballen in de koker' },
   { id: 'pickup', icon: '🧺', label: 'Ballen rapen' },
   { id: 'volcano', icon: '🌋', label: 'Vulkaan' },
-  { id: 'bandeja', icon: '🔝', label: 'Bandeja' },
+  { id: 'bandeja', play: true, icon: '🔝', label: 'Bandeja' },
   { id: 'wallball', icon: '🧱', label: 'Muurballen', ownCourt: true },
 ]
 
-// ─── Racket Spin ─────────────────────────────────────────────────────────────────
-// Het bord staat stil; in het midden draait een padelracket. Waar de kop van
-// het racket naar wijst, die serveert.
+// Label per spel: zelf iets doen of alleen kijken
+function ModeTag({ play, small = false }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full font-bold ${small ? 'text-[10px] px-1.5 py-px' : 'text-sm px-3 py-1'}`}
+      style={{ background: play ? 'rgba(34,197,94,.22)' : 'rgba(96,165,250,.22)', color: play ? '#86efac' : '#bfdbfe' }}
+    >
+      {play ? '🙋 Actief' : '👀 Kijken'}
+    </span>
+  )
+}
+
+// ─── Draaien: gedeeld door het rad ───────────────────────────────────────────
 const SPIN_MS = 4000
 
 function point(cx, cy, r, deg) {
@@ -156,13 +166,14 @@ function Wheel({ candidates, onResult }) {
 // dichtstbijzijnde vrije hoek. Zodra alle vingers liggen, pulseert alles steeds
 // sneller en dan kiest het lot één vinger: die kleurt het hele scherm.
 const CHARGE_MS = 2400
+// zelfde opstelling als de startpagina: team 1 links, team 2 rechts
 const CORNERS = [
   { x: 0, y: 0 },
-  { x: 1, y: 0 },
   { x: 0, y: 1 },
+  { x: 1, y: 0 },
   { x: 1, y: 1 },
 ]
-const CORNER_CLASS = ['top-3 left-3', 'top-3 right-3 flex-row-reverse', 'bottom-3 left-3', 'bottom-3 right-3 flex-row-reverse']
+const CORNER_CLASS = ['top-3 left-3', 'bottom-3 left-3', 'top-3 right-3 flex-row-reverse', 'bottom-3 right-3 flex-row-reverse']
 
 // Klein padelracket in de kleur van de speler, gecentreerd zodat hij om zijn
 // midden draait
@@ -643,6 +654,7 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
                 >
                   <span className="text-3xl">{m.icon}</span>
                   <span className="text-xs font-semibold text-center leading-tight">{m.label}</span>
+                  <ModeTag play={m.play} small />
                 </button>
               ))}
             </div>
@@ -657,6 +669,7 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
                 return (
                   <>
                     <h3 className="text-2xl font-extrabold mt-3 mb-1">{meta.icon} {meta.label}</h3>
+                    <ModeTag play={meta.play} />
                     <SelfGame key={runId} candidates={candidates} extra={extra} onResult={handleResult} />
                   </>
                 )
@@ -665,6 +678,7 @@ export default function ServerPicker({ candidates, extra, nicknames, roundLabel,
               <>
                 <span className="text-8xl leading-none mt-4 mb-1">{meta.icon}</span>
                 <h3 className="text-3xl font-extrabold">{meta.label}</h3>
+                <ModeTag play={meta.play} />
                 <button
                   onClick={() => start()}
                   className="btn-primary w-full text-xl py-5 rounded-2xl mt-6 shadow-lg"
