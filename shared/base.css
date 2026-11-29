@@ -1,0 +1,27 @@
+/* Gedeelde basisopmaak voor alle Haarlem Boys-apps. Gewone CSS (geen @apply),
+   zodat elke app hem met @import kan inladen. */
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: #f9fafb; /* gray-50 */
+  color: #111827; /* gray-900 */
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+/* iOS zoomt in op velden kleiner dan 16px */
+input, textarea, select { font-size: max(16px, 1em); }
+
+/* Zichtbare focus voor toetsenbord en schakelaars (WCAG 2.4.7); niet bij tikken */
+:focus { outline: none; }
+:focus-visible {
+  outline: 3px solid #B85414;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* Laad-skelet */
+@keyframes hb-shimmer { 0% { background-position: -200px 0; } 100% { background-position: 200px 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #e5e7eb 0%, #f3f4f6 50%, #e5e7eb 100%) 0 0 / 400px 100%;
+  animation: hb-shimmer 1.2s linear infinite;
+}

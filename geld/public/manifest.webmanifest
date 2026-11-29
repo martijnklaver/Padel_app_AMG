@@ -1,0 +1,10 @@
+{
+  "name": "Wie betaalt wat — Haarlem Boys",
+  "short_name": "Wie betaalt wat",
+  "lang": "nl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff7f0",
+  "theme_color": "#EF7D2D",
+  "icons": [{ "src": "/geld.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

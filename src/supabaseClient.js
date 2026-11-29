@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
+import { AUTH_OPTIONS } from '../shared/authStorage'
 import { computeAchievementEvents, summarizeAchievements, ACHIEVEMENTS } from './utils/achievements'
 
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+  AUTH_OPTIONS // login gedeeld met de startpagina (cookie voor heel haarlemboys.nl)
 )
 
 // Start de download van alle profielfoto's zodra spelers geladen zijn, zodat

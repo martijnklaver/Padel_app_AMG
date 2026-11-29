@@ -4,6 +4,7 @@ import SessionListItem from './SessionListItem'
 import NewSessionModal from './NewSessionModal'
 import ConfirmDialog from '../shared/ConfirmDialog'
 import HomeHero from './HomeHero'
+import { homeUrl } from '../../../shared/authStorage'
 
 export default function HomeScreen({ players, onSessionCreated, onSelectSession, onEditSession, onPlayersUpdated }) {
   const [sessions, setSessions] = useState([])
@@ -59,6 +60,10 @@ export default function HomeScreen({ players, onSessionCreated, onSelectSession,
   return (
     <div className="max-w-lg mx-auto p-4 pb-24">
       <div className="mb-6 pt-2">
+        {/* terug naar de startpagina (andere apps, uitloggen) */}
+        <a href={homeUrl()} className="inline-block text-sm font-semibold text-primary mb-1">
+          ← Haarlem Boys
+        </a>
         <h1 className="text-2xl font-bold text-gray-900">Padelapp voor de boys</h1>
       </div>
 

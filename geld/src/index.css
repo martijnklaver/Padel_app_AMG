@@ -1,0 +1,17 @@
+@import '../../shared/base.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Minder beweging als de gebruiker dat heeft ingesteld */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Bottom sheet schuift omhoog */
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-in { animation: sheet-in .18s ease-out; }
