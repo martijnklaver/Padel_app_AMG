@@ -11,6 +11,7 @@ import { Chip, Photo, TabBar } from '../ui/media'
 import { EMPTY_FILTER, isFiltering, matches, type TxFilter } from '../lib/filter'
 import InsightsTab from './InsightsTab'
 import { canSpeak, speak } from '../lib/speech'
+import { ZwerverAvatar } from '../ui/Zwerver'
 import PhotosTab from './PhotosTab'
 import type { List, Settlement, Transaction } from '../lib/types'
 
@@ -292,10 +293,10 @@ function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[
       {payer && (
         <Card className="p-4 mb-4 border-min/30 bg-red-50">
           <div className="flex items-center gap-3">
-            <Avatar player={player(payer)} size={56} ring="#fff" />
+            <ZwerverAvatar player={player(payer)} face={64} />
             <div className="flex-1 min-w-0">
               <p className="text-xl font-black leading-tight">
-                {name(payer)} betaalt de schade! <span aria-hidden>💸</span>
+                {name(payer)} moet betalen! <span aria-hidden>💸</span>
               </p>
               <p className="text-sm text-min font-semibold mt-0.5">
                 moet <Money cents={-(bal[payer] ?? 0)} /> betalen
