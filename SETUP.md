@@ -32,6 +32,8 @@ SELECT p.name, u.email FROM public.players p LEFT JOIN auth.users u ON u.id = p.
 ## 3. Moneys met de boys online zetten
 - Supabase → SQL Editor: voer de nieuwe migraties van de geld-app uit die nog niet gedraaid zijn
   (alles in `supabase/migrations/` met een datum na `20261201_geld_app.sql`).
+- Supabase → SQL Editor: het importscript uit `supabase/imports/` (staat alleen lokaal, niet in git)
+  zet de lijst uit WieBetaaltWat over. Onderaan toont het de saldi; vergelijk die met WieBetaaltWat.
 - Vercel → **Add New… → Project** → zelfde repository, Root Directory `geld`,
   Environment Variables `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` (zelfde als de padelapp).
 - Project → **Settings → Domains → Add Domain**: `moneys.haarlemboys.nl`.

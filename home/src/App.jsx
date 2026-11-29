@@ -9,14 +9,12 @@ const APPS = [
     id: 'padel',
     icon: '🎾',
     name: 'Padel met de boys',
-    desc: 'Sessies, uitslagen en minigames',
     url: local ? `http://${window.location.hostname}:5175` : 'https://padel.haarlemboys.nl',
   },
   {
     id: 'moneys',
     icon: '💶',
     name: 'Moneys met de boys',
-    desc: 'Wie betaalt wat: uitgaven delen en verrekenen',
     url: local ? `http://${window.location.hostname}:5181` : 'https://moneys.haarlemboys.nl',
   },
 ]
@@ -85,7 +83,7 @@ function Shell({ children }) {
   return (
     <div className="min-h-full flex flex-col items-center px-5 py-10" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
       <div className="flex items-center gap-3 mb-8">
-        <img src="/hb.svg" alt="" className="w-11 h-11" />
+        <img src="/wapen.svg" alt="Wapen van Haarlem" className="h-12 w-auto" />
         <h1 className="text-2xl font-bold tracking-tight">Haarlem Boys</h1>
       </div>
       <div className="w-full max-w-sm">{children}</div>
@@ -272,31 +270,20 @@ function Home({ session }) {
         </div>
       </div>
 
-      <div className="grid gap-3">
-        {APPS.map((app) =>
-          app.url ? (
-            <a
-              key={app.id}
-              href={app.url}
-              className="flex items-center gap-4 bg-white rounded-2xl border border-gray-100 shadow-sm p-4 active:scale-[.98] transition-transform"
-            >
-              <span className="text-4xl">{app.icon}</span>
-              <span className="flex-1">
-                <span className="block font-bold text-lg">{app.name}</span>
-                <span className="block text-sm text-gray-500">{app.desc}</span>
-              </span>
-              <span className="text-primary text-2xl">›</span>
-            </a>
-          ) : (
-            <div key={app.id} className="flex items-center gap-4 bg-white/60 rounded-2xl border border-dashed border-gray-200 p-4 opacity-70">
-              <span className="text-4xl grayscale">{app.icon}</span>
-              <span className="flex-1">
-                <span className="block font-bold text-lg">{app.name}</span>
-                <span className="block text-sm text-gray-500">{app.desc}</span>
-              </span>
-            </div>
-          )
-        )}
+      {/* twee kaarten naast elkaar */}
+      <div className="grid grid-cols-2 gap-3">
+        {APPS.map((app) => (
+          <a
+            key={app.id}
+            href={app.url}
+            className="flex flex-col items-center justify-center gap-3 text-center bg-white rounded-2xl border border-gray-100 shadow-sm px-3 py-6 min-h-[9.5rem] active:scale-[.97] transition-transform"
+          >
+            <span className="text-5xl leading-none" aria-hidden>
+              {app.icon}
+            </span>
+            <span className="font-bold leading-tight">{app.name}</span>
+          </a>
+        ))}
       </div>
 
       <button className="w-full text-sm text-gray-500 mt-8" onClick={() => supabase.auth.signOut({ scope: 'local' })}>
