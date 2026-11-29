@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Api, Snapshot } from './data/api'
 import type { Player } from './lib/types'
+import { categoriesFor, categoryInfo, type CategoryInfo } from './lib/categories'
 
 type Toast = { id: number; text: string; kind: 'ok' | 'error' }
 
@@ -16,6 +17,9 @@ type Ctx = {
   reload: () => Promise<void>
   player: (id: string | null | undefined) => Player | undefined
   name: (id: string | null | undefined) => string
+  // te kiezen categorieën van een lijst, en de gegevens van één categorie
+  categories: (listId: string) => CategoryInfo[]
+  category: (listId: string, key: string | null) => CategoryInfo
   // voert een wijziging uit, ververst en toont een melding; true = gelukt
   run: (fn: () => Promise<unknown>, okText?: string) => Promise<boolean>
   toasts: Toast[]
@@ -47,21 +51,27 @@ export function AppProvider({ api, demo, children }: { api: Api; demo: boolean; 
     }
   }, [api])
 
+  // terugkerende transacties die aan de beurt zijn eerst aanmaken, dan laden
+  const refresh = useCallback(async () => {
+    await api.runRecurring().catch(() => 0)
+    await reload()
+  }, [api, reload])
+
   useEffect(() => {
-    reload()
+    refresh()
     // wijzigingen van anderen: even wachten (vaak komen er meerdere tegelijk)
     const off = api.subscribe(() => {
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(reload, 250)
     })
     // terug naar de app na een tijdje: verversen
-    const onVisible = () => document.visibilityState === 'visible' && reload()
+    const onVisible = () => document.visibilityState === 'visible' && refresh()
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       off()
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [api, reload])
+  }, [api, reload, refresh])
 
   const toast = useCallback((text: string, kind: Toast['kind']) => {
     const id = Date.now() + Math.random()
@@ -97,6 +107,8 @@ export function AppProvider({ api, demo, children }: { api: Api; demo: boolean; 
       toasts,
       player: (id) => (id ? byId.get(id) : undefined),
       name: (id) => (id ? byId.get(id)?.name ?? 'Onbekend' : 'Onbekend'),
+      categories: (listId) => categoriesFor(listId, data?.categories ?? []),
+      category: (listId, key) => categoryInfo(key, categoriesFor(listId, data?.categories ?? [])),
     }
   }, [api, demo, me, data, loadError, reload, run, toasts])
 

@@ -6,6 +6,7 @@ import { netPosition, totalSpent } from '../lib/balance'
 import { homeUrl } from '../../../shared/authStorage'
 import { Avatar, BalanceText, Button, Card, Empty, EMOJIS, Fab, Label, Money, Page, Sheet } from '../ui/ui'
 import type { List } from '../lib/types'
+import { Photo } from '../ui/media'
 
 export default function ListsScreen() {
   const { data, me, demo } = useApp()
@@ -23,7 +24,7 @@ export default function ListsScreen() {
           ← Haarlem Boys
         </a>
         <div className="flex items-center gap-3 mt-1">
-          <h1 className="flex-1 text-2xl font-bold">Wie betaalt wat</h1>
+          <h1 className="flex-1 text-2xl font-bold">Moneys met de boys</h1>
           {me && <Avatar player={me} size={36} />}
         </div>
         {demo && <p className="mt-2 text-xs font-semibold text-primary bg-primary-light rounded-lg px-2.5 py-1.5">Demo-modus: nep-data, alleen in deze browser</p>}
@@ -76,7 +77,13 @@ function ListCard({ list }: { list: List }) {
   return (
     <Card onClick={() => navigate(`/lijst/${list.id}`)} className="p-4">
       <div className="flex items-center gap-3">
-        <span className="text-4xl leading-none">{list.emoji}</span>
+        {list.cover_path ? (
+          <Photo path={list.cover_path} alt="" className="w-12 h-12 rounded-xl shrink-0" />
+        ) : (
+          <span className="text-4xl leading-none w-12 text-center shrink-0" aria-hidden>
+            {list.emoji}
+          </span>
+        )}
         <div className="flex-1 min-w-0">
           <p className="font-bold text-lg leading-tight">{list.name}</p>
           <p className="text-xs text-gray-500 mt-0.5">

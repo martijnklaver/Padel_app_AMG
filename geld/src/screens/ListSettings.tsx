@@ -1,4 +1,5 @@
-// Scherm 5: lijstinstellingen — naam, icoon, deelnemers, sjablonen, archiveren
+// Scherm 5: lijstinstellingen — naam, icoon, deelnemers, omslagfoto, categorieën,
+// sjablonen, munt-modus, terugkerende transacties, exporteren, archiveren
 // en het activiteitenlog (wie deed wat, wanneer)
 import { useEffect, useState } from 'react'
 import { useApp } from '../store'
@@ -7,6 +8,7 @@ import { Avatar, Button, Card, EMOJIS, Empty, Label, Page, TopBar } from '../ui/
 import { fmtPct } from '../lib/split'
 import { useConfirm } from '../ui/confirm'
 import type { Activity, List } from '../lib/types'
+import { CategoriesSection, CoinSection, CoverSection, ExportSection, RecurringSection } from './ListExtras'
 
 export default function ListSettings({ listId }: { listId: string }) {
   const { data } = useApp()
@@ -82,6 +84,9 @@ function Settings({ list }: { list: List }) {
           </Button>
         </Card>
 
+        <CoverSection list={list} />
+        <CategoriesSection list={list} />
+
         <h2 className="font-bold mt-6 mb-2">Verdeelsjablonen</h2>
         <Card className="divide-y divide-gray-100">
           {templates.length === 0 && <p className="text-sm text-gray-500 p-4">Nog geen sjablonen. Maak er een via "Bewaar als sjabloon" bij een uitgave.</p>}
@@ -101,7 +106,11 @@ function Settings({ list }: { list: List }) {
           ))}
         </Card>
 
-        <Button kind={list.archived ? 'primary' : 'ghost'} className="w-full mt-6" onClick={archive}>
+        <RecurringSection list={list} />
+        <CoinSection list={list} />
+        <ExportSection list={list} />
+
+        <Button kind={list.archived ? 'primary' : 'ghost'} className="w-full mt-8" onClick={archive}>
           {list.archived ? 'Haal uit het archief' : '🗄️ Archiveer lijst'}
         </Button>
 

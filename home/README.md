@@ -2,7 +2,7 @@
 
 Startpagina op `haarlemboys.nl` met inloggen, "wachtwoord vergeten" en tegels naar de apps.
 De login wordt bewaard in een cookie voor heel `.haarlemboys.nl` (zie `../shared/authStorage.js`),
-zodat je daarna ook in `padel.` en `geld.haarlemboys.nl` bent ingelogd.
+zodat je daarna ook in `padel.` en `moneys.haarlemboys.nl` bent ingelogd.
 
 ## Lokaal draaien
 

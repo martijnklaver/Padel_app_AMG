@@ -8,16 +8,16 @@ const APPS = [
   {
     id: 'padel',
     icon: '🎾',
-    name: 'Padel',
+    name: 'Padel met de boys',
     desc: 'Sessies, uitslagen en minigames',
     url: local ? `http://${window.location.hostname}:5175` : 'https://padel.haarlemboys.nl',
   },
   {
-    id: 'geld',
+    id: 'moneys',
     icon: '💶',
-    name: 'Wie betaalt wat',
-    desc: 'Binnenkort',
-    url: null, // nog niet live
+    name: 'Moneys met de boys',
+    desc: 'Wie betaalt wat: uitgaven delen en verrekenen',
+    url: local ? `http://${window.location.hostname}:5181` : 'https://moneys.haarlemboys.nl',
   },
 ]
 

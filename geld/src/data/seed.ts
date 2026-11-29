@@ -1,11 +1,12 @@
-// Demo-data: "Weekend Ardennen" (4 deelnemers, 15 transacties) en een kleine
-// padel-lijst met een eerdere verrekening. Alleen voor de demo-modus.
+// Demo-data: "Weekend Ardennen" (4 deelnemers, 15 transacties), een padel-lijst
+// met een eerdere verrekening en een terugkerende baanhuur, en een festival-lijst
+// in munt-modus. Alleen voor de demo-modus.
 
 import { split } from '../lib/split'
 import { balances } from '../lib/balance'
 import { settlePlan } from '../lib/settle'
 import type { Snapshot } from './api'
-import type { SplitMethod, Transaction, TxType } from '../lib/types'
+import type { Category, Recurring, SplitMethod, Transaction, TxType } from '../lib/types'
 
 export const DEMO_ME = 'p-kay'
 
@@ -19,9 +20,12 @@ export function demoSeed(): Snapshot {
   ]
   const ard = ['p-kay', 'p-laurens', 'p-neil', 'p-joep']
   const padel = ['p-kay', 'p-laurens', 'p-neil', 'p-joep', 'p-wouter']
+  const fest = ['p-kay', 'p-neil', 'p-wouter']
+  const extra = { cover_path: null, coin_cents: null, coin_name: null }
   const lists = [
-    { id: 'l-ard', name: 'Weekend Ardennen', emoji: '🌲', archived: false, created_by: 'p-kay', created_at: '2026-11-20T10:00:00Z', participant_ids: ard },
-    { id: 'l-padel', name: 'Padel november', emoji: '🎾', archived: false, created_by: 'p-neil', created_at: '2026-11-01T10:00:00Z', participant_ids: padel },
+    { id: 'l-ard', name: 'Weekend Ardennen', emoji: '🌲', archived: false, created_by: 'p-kay', created_at: '2026-11-20T10:00:00Z', participant_ids: ard, ...extra },
+    { id: 'l-padel', name: 'Padel november', emoji: '🎾', archived: false, created_by: 'p-neil', created_at: '2026-11-01T10:00:00Z', participant_ids: padel, ...extra },
+    { id: 'l-fest', name: 'Festival Haarlem', emoji: '🎪', archived: false, created_by: 'p-wouter', created_at: '2026-11-25T10:00:00Z', participant_ids: fest, ...extra, coin_cents: 320, coin_name: 'munt' },
   ]
 
   let n = 0
@@ -35,13 +39,15 @@ export function demoSeed(): Snapshot {
     payer_id: string,
     method: SplitMethod = 'equal',
     weights: Record<string, number> = Object.fromEntries(order.map((id) => [id, 1])),
-    to_id: string | null = null
+    to_id: string | null = null,
+    category: string | null = null
   ): Transaction => {
     const shares = type === 'transfer' ? [] : split({ method, total: amount_cents, order, weights }).shares
     const at = `${date}T${String(10 + (n % 10)).padStart(2, '0')}:00:00Z`
     n++
     return {
       id: `t-${n}`, list_id, type, description, amount_cents, date, payer_id, to_id, method, note: null,
+      category: type === 'transfer' ? null : category, attachments: [], reactions: [],
       settlement_id: null, shares, created_by: payer_id, updated_by: payer_id, created_at: at, updated_at: at,
     }
   }
@@ -65,6 +71,18 @@ export function demoSeed(): Snapshot {
     A('2026-11-23', 'expense', 'Snacks voor onderweg', 1890, 'p-joep'),
   ]
 
+  const cat: Record<string, string> = {
+    'Huisje Durbuy (2 nachten)': 'verblijf', 'Tanken heen': 'vervoer', 'Boodschappen Delhaize': 'boodschappen',
+    'Bier en wijn': 'eten', Frietkot: 'eten', Kajakverhuur: 'uitjes', 'Lunch in Bouillon': 'eten', Parkeren: 'vervoer',
+    'Diner restaurant': 'eten', 'Brood en ontbijt': 'boodschappen', Bowling: 'uitjes', 'Tanken terug': 'vervoer',
+    'Borg huisje terug': 'verblijf', 'Snacks voor onderweg': 'boodschappen',
+  }
+  transactions.forEach((t) => t.type !== 'transfer' && (t.category = cat[t.description] ?? null))
+  transactions[8].reactions = [
+    { transaction_id: transactions[8].id, player_id: 'p-laurens', emoji: '😋' },
+    { transaction_id: transactions[8].id, player_id: 'p-neil', emoji: '😋' },
+  ]
+
   // padel: een oude periode die al verrekend is (één betaling al betaald) en een nieuwe
   const P = (...a: Parameters<typeof tx> extends [string, string[], ...infer R] ? R : never) => tx('l-padel', padel, ...a)
   const old = [P('2026-11-03', 'expense', 'Baanhuur 3 nov', 6000, 'p-neil'), P('2026-11-10', 'expense', 'Baanhuur 10 nov', 6000, 'p-kay'), P('2026-11-10', 'expense', 'Ballen', 1499, 'p-wouter')]
@@ -79,10 +97,28 @@ export function demoSeed(): Snapshot {
       })),
     },
   ]
-  transactions.push(...old, P('2026-11-24', 'expense', 'Baanhuur 24 nov', 6000, 'p-laurens'), P('2026-11-24', 'expense', 'Drankjes na afloop', 2450, 'p-joep'))
+  transactions.push(...old, P('2026-11-24', 'expense', 'Baanhuur', 6000, 'p-laurens'), P('2026-11-24', 'expense', 'Drankjes na afloop', 2450, 'p-joep'))
+  transactions.forEach((t) => t.list_id === 'l-padel' && (t.category = /drank/i.test(t.description) ? 'eten' : 'uitjes'))
+
+  // festival in munt-modus: bedragen zijn hele munten van € 3,20
+  const F = (...a: Parameters<typeof tx> extends [string, string[], ...infer R] ? R : never) => tx('l-fest', fest, ...a)
+  transactions.push(
+    F('2026-11-26', 'expense', '10 munten bier', 3200, 'p-neil', 'equal', undefined, null, 'eten'),
+    F('2026-11-26', 'expense', 'Patat en snacks (5 munten)', 1600, 'p-wouter', 'equal', undefined, null, 'eten')
+  )
+
+  const categories: Category[] = [{ id: 'c-merch', list_id: 'l-fest', name: 'Merch', icon: '👕' }]
+  // elke week de baan, betaald door Laurens (de eerste keer staat er al in)
+  const baan = transactions.find((t) => t.description === 'Baanhuur' && t.date === '2026-11-24')!
+  const recurring: Recurring[] = [
+    {
+      id: 'r-1', list_id: 'l-padel', every: 'week', start_date: '2026-11-24', runs: 1, next_date: '2026-12-01', active: true, created_by: 'p-laurens',
+      tx: { list_id: 'l-padel', type: 'expense', description: 'Baanhuur', amount_cents: 6000, payer_id: 'p-laurens', to_id: null, method: 'equal', note: null, category: 'uitjes', shares: baan.shares },
+    },
+  ]
 
   const templates = [
     { id: 'tpl-1', list_id: 'l-ard', name: 'Zonder Joep', method: 'equal' as const, weights: { 'p-kay': 1, 'p-laurens': 1, 'p-neil': 1, 'p-joep': 0 } },
   ]
-  return { players, lists, transactions, settlements, templates }
+  return { players, lists, transactions, settlements, templates, categories, recurring }
 }

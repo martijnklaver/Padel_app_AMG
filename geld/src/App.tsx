@@ -11,6 +11,7 @@ import ListScreen from './screens/ListScreen'
 import TransactionEditor from './screens/TransactionEditor'
 import SettleScreen from './screens/SettleScreen'
 import ListSettings from './screens/ListSettings'
+import PrintScreen from './screens/PrintScreen'
 import type { TxType } from './lib/types'
 
 // Demo-modus (nep-data in de browser): alleen tijdens lokaal ontwikkelen, via ?demo
@@ -68,6 +69,10 @@ function Loading() {
 function Routes() {
   const { data, loadError, reload } = useApp()
   const { path, query } = useLocation()
+  // nieuwe pagina: bovenaan beginnen
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [path])
 
   if (loadError && !data)
     return (
@@ -88,7 +93,10 @@ function Routes() {
   else if ((m = match('/lijst/:id/t/:tx', path))) screen = <TransactionEditor listId={m.id} txId={m.tx} />
   else if ((m = match('/lijst/:id/verrekenen', path))) screen = <SettleScreen listId={m.id} />
   else if ((m = match('/lijst/:id/instellingen', path))) screen = <ListSettings listId={m.id} />
+  else if ((m = match('/lijst/:id/afdrukken', path))) screen = <PrintScreen listId={m.id} />
   else if ((m = match('/lijst/:id/saldi', path))) screen = <ListScreen listId={m.id} tab="saldi" />
+  else if ((m = match('/lijst/:id/inzichten', path))) screen = <ListScreen listId={m.id} tab="inzichten" />
+  else if ((m = match('/lijst/:id/fotos', path))) screen = <ListScreen listId={m.id} tab="fotos" />
   else if ((m = match('/lijst/:id/verrekeningen', path))) screen = <ListScreen listId={m.id} tab="verrekeningen" />
   else if ((m = match('/lijst/:id', path))) screen = <ListScreen listId={m.id} tab="transacties" />
   else screen = <ListsScreen />

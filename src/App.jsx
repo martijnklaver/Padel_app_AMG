@@ -227,7 +227,7 @@ export default function App() {
 
       <nav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="fixed bottom-0 left-0 right-0 md:bottom-auto md:top-0 bg-white border-t md:border-t-0 md:border-b border-gray-200 z-50 flex md:px-6">
         <div className="hidden md:flex items-center px-4 mr-4 font-bold text-gray-900 text-base shrink-0">
-          🎾 Padelapp voor de boys
+          🎾 Padel met de boys
         </div>
         {tabs.map((tab) => (
           <button

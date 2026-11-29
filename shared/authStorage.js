@@ -2,7 +2,7 @@
 //
 // Supabase bewaart de login standaard per adres (localStorage). Wij bewaren hem
 // in een cookie voor heel .haarlemboys.nl, zodat je na één keer inloggen op de
-// startpagina ook in padel.haarlemboys.nl en geld.haarlemboys.nl bent ingelogd.
+// startpagina ook in padel.haarlemboys.nl en moneys.haarlemboys.nl bent ingelogd.
 //
 // Een cookie mag maar ~4 KB zijn en een Supabase-sessie is soms groter, dus de
 // waarde wordt over meerdere cookies verdeeld: hb-auth.0, hb-auth.1, …

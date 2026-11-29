@@ -1,14 +1,18 @@
-// Scherm 2: lijstdetail met tabs Transacties | Saldi | Verrekeningen
+// Scherm 2: lijstdetail met tabs Transacties | Saldi | Verrekeningen | Inzichten | Foto's
 import { useState } from 'react'
 import { useApp } from '../store'
 import { goBack, navigate } from '../router'
 import { balances, myShare, netPosition, openPayments, totalSpent } from '../lib/balance'
 import { shareText } from '../lib/settle'
-import { Avatar, BalanceText, Button, Card, Empty, Fab, Money, Page, Segmented, TopBar, haptic, niceDate } from '../ui/ui'
+import { Avatar, BalanceText, Button, Card, Empty, Fab, Label, Money, Page, Sheet, TopBar, haptic, niceDate } from '../ui/ui'
 import { useConfirm } from '../ui/confirm'
+import { Chip, Photo, TabBar } from '../ui/media'
+import { EMPTY_FILTER, isFiltering, matches, type TxFilter } from '../lib/filter'
+import InsightsTab from './InsightsTab'
+import PhotosTab from './PhotosTab'
 import type { List, Settlement, Transaction } from '../lib/types'
 
-type Tab = 'transacties' | 'saldi' | 'verrekeningen'
+export type Tab = 'transacties' | 'saldi' | 'verrekeningen' | 'inzichten' | 'fotos'
 
 export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }) {
   const { data, me } = useApp()
@@ -48,37 +52,42 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
         }
       />
       <Page>
+        {list.cover_path && <Photo path={list.cover_path} alt={`Omslagfoto ${list.name}`} className="h-36 rounded-2xl mb-4" />}
         {mine !== null && (
           <div className="text-center mb-4 text-lg">
             <BalanceText cents={mine} you />
           </div>
         )}
-        <Segmented<Tab>
+        <TabBar<Tab>
           label="Onderdeel van de lijst"
           value={tab}
           onChange={setTab}
-          options={[
+          tabs={[
             { value: 'transacties', label: 'Transacties' },
             { value: 'saldi', label: 'Saldi' },
             {
               value: 'verrekeningen',
               label: (
-                <span className="relative">
+                <>
                   Verrekeningen
                   {openPayments(settlements).length > 0 && (
-                    <span className="absolute -top-2 -right-3.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[11px] leading-[18px]" aria-label="open betalingen">
+                    <span className="ml-1.5 inline-block min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-[11px] leading-5 text-center" aria-label={`${openPayments(settlements).length} open betalingen`}>
                       {openPayments(settlements).length}
                     </span>
                   )}
-                </span>
+                </>
               ),
             },
+            { value: 'inzichten', label: 'Inzichten' },
+            { value: 'fotos', label: "Foto's" },
           ]}
         />
         <div className="mt-4">
           {tab === 'transacties' && <TransactionsTab list={list} txs={txs} settlements={settlements} />}
           {tab === 'saldi' && <BalancesTab list={list} txs={txs} settlements={settlements} />}
           {tab === 'verrekeningen' && <SettlementsTab list={list} settlements={settlements} />}
+          {tab === 'inzichten' && <InsightsTab list={list} txs={txs} />}
+          {tab === 'fotos' && <PhotosTab txs={txs} />}
         </div>
       </Page>
       {tab === 'transacties' && !list.archived && <Fab onClick={() => navigate(`/lijst/${list.id}/nieuw`)}>+ Toevoegen</Fab>}
@@ -88,7 +97,71 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
 
 // ─── Transacties ─────────────────────────────────────────────────────────────
 function TransactionsTab({ list, txs, settlements }: { list: List; txs: Transaction[]; settlements: Settlement[] }) {
+  const { name } = useApp()
   const [openSettled, setOpenSettled] = useState<string | null>(null)
+  const [filter, setFilter] = useState<TxFilter>(EMPTY_FILTER)
+  const [showFilter, setShowFilter] = useState(false)
+  const filtering = isFiltering(filter)
+  const extraFilters = filter.categories.length + filter.people.length + (filter.from || filter.to ? 1 : 0)
+
+  const search = (
+    <div className="flex gap-2 mb-4">
+      <div className="relative flex-1">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden>
+          🔍
+        </span>
+        <input
+          type="search"
+          value={filter.text}
+          onChange={(e) => setFilter((f) => ({ ...f, text: e.target.value }))}
+          placeholder="Zoek in transacties"
+          aria-label="Zoeken in transacties"
+          className="w-full border border-gray-200 rounded-xl pl-10 pr-3 min-h-[44px] bg-white"
+        />
+      </div>
+      <button
+        onClick={() => setShowFilter(true)}
+        className={`rounded-xl px-3.5 min-h-[44px] font-semibold text-sm border ${extraFilters ? 'bg-primary-light border-primary text-primary' : 'bg-white border-gray-200 text-gray-700'}`}
+        aria-label={`Filters${extraFilters ? `, ${extraFilters} actief` : ''}`}
+      >
+        Filter{extraFilters ? ` · ${extraFilters}` : ''}
+      </button>
+    </div>
+  )
+  const sheet = <FilterSheet list={list} open={showFilter} onClose={() => setShowFilter(false)} filter={filter} setFilter={setFilter} />
+
+  // zoeken en filteren: één lijst over alle periodes heen
+  if (filtering) {
+    const found = txs.filter((t) => matches(t, filter, name)).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
+    const sum = found.reduce((a, t) => a + (t.type === 'transfer' ? 0 : t.type === 'income' ? -t.amount_cents : t.amount_cents), 0)
+    return (
+      <>
+        {search}
+        <div className="flex items-center justify-between text-sm text-gray-600 mb-2 px-1" aria-live="polite">
+          <span>
+            {found.length} gevonden{found.length > 0 && <> · <Money cents={sum} className="font-semibold text-gray-900" /></>}
+          </span>
+          <button onClick={() => setFilter(EMPTY_FILTER)} className="font-semibold text-primary min-h-[44px]">
+            Wis alles
+          </button>
+        </div>
+        {found.length === 0 ? (
+          <Empty icon="🔍" title="Niets gevonden">
+            Probeer een ander woord of minder filters.
+          </Empty>
+        ) : (
+          <Card className="divide-y divide-gray-100 overflow-hidden">
+            {found.map((t) => (
+              <TxRow key={t.id} tx={t} showDate />
+            ))}
+          </Card>
+        )}
+        {sheet}
+      </>
+    )
+  }
+
+
   // nieuwste eerst (op datum, dan op tijd van invoeren)
   const open = txs
     .filter((t) => !t.settlement_id)
@@ -100,6 +173,8 @@ function TransactionsTab({ list, txs, settlements }: { list: List; txs: Transact
 
   return (
     <>
+      {txs.length > 0 && search}
+      {sheet}
       {open.length === 0 && (
         <Empty
           icon="🧾"
@@ -146,19 +221,29 @@ function TransactionsTab({ list, txs, settlements }: { list: List; txs: Transact
   )
 }
 
-const TYPE_ICON = { expense: '🧾', income: '💰', transfer: '↔️' }
-
-function TxRow({ tx }: { tx: Transaction }) {
-  const { me, name } = useApp()
+function TxRow({ tx, showDate }: { tx: Transaction; showDate?: boolean }) {
+  const { me, name, category } = useApp()
   const share = me ? myShare(tx, me.id) : 0
+  const cat = category(tx.list_id, tx.category)
+  const icon = tx.type === 'transfer' ? '↔️' : tx.type === 'income' ? '💰' : cat.icon
   const sub =
     tx.type === 'transfer' ? `${name(tx.payer_id)} → ${name(tx.to_id)}` : tx.type === 'income' ? `${name(tx.payer_id)} ontving` : `${name(tx.payer_id)} betaalde`
+  const reactions = [...new Set(tx.reactions.map((r) => r.emoji))].join('')
   return (
     <button onClick={() => navigate(`/lijst/${tx.list_id}/t/${tx.id}`)} className="w-full flex items-center gap-3 px-3.5 py-3 text-left active:bg-gray-100">
-      <span className="text-xl w-7 text-center">{TYPE_ICON[tx.type]}</span>
+      <span className="text-xl w-7 text-center" aria-hidden>
+        {icon}
+      </span>
       <span className="flex-1 min-w-0">
-        <span className="block font-semibold truncate">{tx.description || (tx.type === 'transfer' ? 'Overboeking' : 'Zonder omschrijving')}</span>
-        <span className="block text-xs text-gray-500 truncate">{sub}</span>
+        <span className="block font-semibold truncate">
+          {tx.description || (tx.type === 'transfer' ? 'Overboeking' : 'Zonder omschrijving')}
+          {tx.attachments.length > 0 && <span className="ml-1 text-sm" aria-label="met bonnetje">📎</span>}
+        </span>
+        <span className="block text-xs text-gray-500 truncate">
+          {showDate && `${niceDate(tx.date)} · `}
+          {sub}
+          {reactions && <span className="ml-1.5">{reactions}</span>}
+        </span>
       </span>
       <span className="text-right">
         <Money cents={tx.type === 'income' ? -tx.amount_cents : tx.amount_cents} className={`font-bold block ${tx.type === 'income' ? 'text-plus' : ''}`} />
@@ -321,5 +406,54 @@ export function SettlementCard({ list, settlement, latest }: { list: List; settl
         </button>
       )}
     </Card>
+  )
+}
+
+// ─── Filters ─────────────────────────────────────────────────────────────────
+function FilterSheet({ list, open, onClose, filter, setFilter }: { list: List; open: boolean; onClose: () => void; filter: TxFilter; setFilter: (f: TxFilter) => void }) {
+  const { categories, player } = useApp()
+  const toggle = (k: 'categories' | 'people', v: string) =>
+    setFilter({ ...filter, [k]: filter[k].includes(v) ? filter[k].filter((x) => x !== v) : [...filter[k], v] })
+  return (
+    <Sheet open={open} onClose={onClose} title="Filteren">
+      <Label>Categorie</Label>
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {categories(list.id).map((c) => (
+          <Chip key={c.key} on={filter.categories.includes(c.key)} onClick={() => toggle('categories', c.key)}>
+            {c.icon} {c.name}
+          </Chip>
+        ))}
+        <Chip on={filter.categories.includes('')} onClick={() => toggle('categories', '')}>
+          Geen categorie
+        </Chip>
+      </div>
+      <Label>Wie doet mee</Label>
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {list.participant_ids.map((id) => (
+          <Chip key={id} on={filter.people.includes(id)} onClick={() => toggle('people', id)}>
+            {player(id)?.name}
+          </Chip>
+        ))}
+      </div>
+      <Label>Periode</Label>
+      <div className="grid grid-cols-2 gap-2 mb-5">
+        <label className="text-sm text-gray-600">
+          Van
+          <input type="date" value={filter.from} onChange={(e) => setFilter({ ...filter, from: e.target.value })} className="mt-1 w-full border border-gray-200 rounded-xl px-3 py-2.5 bg-white" />
+        </label>
+        <label className="text-sm text-gray-600">
+          Tot en met
+          <input type="date" value={filter.to} onChange={(e) => setFilter({ ...filter, to: e.target.value })} className="mt-1 w-full border border-gray-200 rounded-xl px-3 py-2.5 bg-white" />
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <Button kind="ghost" className="flex-1" onClick={() => setFilter({ ...EMPTY_FILTER, text: filter.text })}>
+          Wis filters
+        </Button>
+        <Button className="flex-1" onClick={onClose}>
+          Toon resultaten
+        </Button>
+      </div>
+    </Sheet>
   )
 }

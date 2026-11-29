@@ -64,7 +64,7 @@ export default function HomeScreen({ players, onSessionCreated, onSelectSession,
         <a href={homeUrl()} className="inline-block text-sm font-semibold text-primary mb-1">
           ← Haarlem Boys
         </a>
-        <h1 className="text-2xl font-bold text-gray-900">Padelapp voor de boys</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Padel met de boys</h1>
       </div>
 
       {/* Zwevende actieknop: altijd binnen duimbereik, ook na scrollen */}

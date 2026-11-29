@@ -15,3 +15,13 @@
 /* Bottom sheet schuift omhoog */
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sheet-in { animation: sheet-in .18s ease-out; }
+/* tabbladen: wel scrollen, geen balk */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* afdrukken / bewaren als PDF: alleen het rapport */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  @page { margin: 14mm; }
+}
