@@ -7,6 +7,7 @@ import { homeUrl } from '../../../shared/authStorage'
 import { Avatar, BalanceText, Button, Card, Empty, EMOJIS, Fab, Label, Money, Page, Sheet } from '../ui/ui'
 import type { List } from '../lib/types'
 import { Photo } from '../ui/media'
+import { byRecent } from '../lib/recent'
 
 export default function ListsScreen() {
   const { data, me, demo } = useApp()
@@ -14,8 +15,10 @@ export default function ListsScreen() {
   const [showArchived, setShowArchived] = useState(false)
   if (!data) return null
 
-  const active = data.lists.filter((l) => !l.archived)
-  const archived = data.lists.filter((l) => l.archived)
+  // laatst gebruikte lijst bovenaan
+  const sorted = byRecent(data.lists, data.transactions, data.settlements)
+  const active = sorted.filter((l) => !l.archived)
+  const archived = sorted.filter((l) => l.archived)
 
   return (
     <>

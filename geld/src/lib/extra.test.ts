@@ -112,3 +112,27 @@ describe('categorieën', () => {
     expect(categoryInfo('weg', all)).toBe(UNCATEGORIZED)
   })
 })
+
+import { byRecent, mostRecentList } from './recent'
+
+describe('startlijst', () => {
+  const L = (id: string, created_at: string, archived = false): List => ({
+    id, name: id, emoji: '💶', archived, created_by: null, created_at, participant_ids: [], cover_path: null, coin_cents: null, coin_name: null,
+  })
+  const lists = [L('oud', '2026-01-01'), L('nieuw', '2026-11-01'), L('archief', '2026-11-20', true)]
+  it('zonder transacties: de nieuwste actieve lijst', () => {
+    expect(mostRecentList(lists, [], [])?.id).toBe('nieuw')
+  })
+  it('een nieuwe of gewijzigde transactie maakt een oude lijst weer de recentste', () => {
+    expect(mostRecentList(lists, [tx({ list_id: 'oud', created_at: '2026-11-28T10:00:00Z' })], [])?.id).toBe('oud')
+    expect(mostRecentList(lists, [tx({ list_id: 'oud', created_at: '2026-02-01', updated_at: '2026-11-29T08:00:00Z' })], [])?.id).toBe('oud')
+  })
+  it('gearchiveerde lijsten nooit als start, wel in de volgorde', () => {
+    const t = [tx({ list_id: 'archief', created_at: '2026-11-29T09:00:00Z' })]
+    expect(mostRecentList(lists, t, [])?.id).toBe('nieuw')
+    expect(byRecent(lists, t, []).map((l) => l.id)).toEqual(['archief', 'nieuw', 'oud'])
+  })
+  it('geen actieve lijsten: geen start', () => {
+    expect(mostRecentList([L('a', '2026-01-01', true)], [], [])).toBeNull()
+  })
+})

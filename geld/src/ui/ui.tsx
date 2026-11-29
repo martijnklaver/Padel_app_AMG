@@ -79,11 +79,13 @@ export function BalanceText({ cents, you }: { cents: number; you?: boolean }) {
 }
 
 // ─── Opmaak ──────────────────────────────────────────────────────────────────
-export function TopBar({ title, onBack, right, sub }: { title: ReactNode; onBack?: () => void; right?: ReactNode; sub?: ReactNode }) {
+// left: eigen knop links in plaats van de terugknop
+export function TopBar({ title, onBack, left, right, sub }: { title: ReactNode; onBack?: () => void; left?: ReactNode; right?: ReactNode; sub?: ReactNode }) {
   return (
     <header className="sticky top-0 z-30 bg-gray-50/95 backdrop-blur border-b border-gray-100" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="max-w-lg mx-auto flex items-center gap-2 px-3 h-14">
-        {onBack && (
+        {left}
+        {!left && onBack && (
           <button onClick={onBack} className="w-11 h-11 -ml-1.5 rounded-full flex items-center justify-center text-2xl text-gray-700 active:bg-gray-100" aria-label="Terug">
             ←
           </button>

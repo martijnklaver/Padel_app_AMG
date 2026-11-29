@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AppProvider, useApp } from './store'
-import { match, useLocation } from './router'
+import { match, navigate, useLocation } from './router'
+import { mostRecentList } from './lib/recent'
 import { memoryApi } from './data/memoryApi'
 import { supabase, supabaseApi } from './data/supabaseApi'
 import { homeUrl } from '../../shared/authStorage'
@@ -73,6 +74,11 @@ function Routes() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [path])
+  // de app opent in de lijst waar het laatst iets gebeurde; het overzicht staat op /lijsten
+  const start = data && path === '/' ? mostRecentList(data.lists, data.transactions, data.settlements) : null
+  useEffect(() => {
+    if (start) navigate(`/lijst/${start.id}`, { replace: true })
+  }, [start])
 
   if (loadError && !data)
     return (
@@ -99,6 +105,8 @@ function Routes() {
   else if ((m = match('/lijst/:id/fotos', path))) screen = <ListScreen listId={m.id} tab="fotos" />
   else if ((m = match('/lijst/:id/verrekeningen', path))) screen = <ListScreen listId={m.id} tab="verrekeningen" />
   else if ((m = match('/lijst/:id', path))) screen = <ListScreen listId={m.id} tab="transacties" />
+  else if (path === '/lijsten') screen = <ListsScreen />
+  else if (start) screen = <ListScreen listId={start.id} tab="transacties" />
   else screen = <ListsScreen />
 
   return (

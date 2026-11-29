@@ -44,7 +44,12 @@ export default function ListScreen({ listId, tab }: { listId: string; tab: Tab }
             <Money cents={totalSpent(txs)} /> uitgegeven{list.archived ? ' · gearchiveerd' : ''}
           </>
         }
-        onBack={() => goBack('/')}
+        left={
+          // bewust onopvallend: bijna alles gebeurt in één lijst
+          <button onClick={() => navigate('/lijsten')} className="w-11 h-11 -ml-1.5 rounded-full flex items-center justify-center text-xl text-gray-500 active:bg-gray-100" aria-label="Alle lijsten" title="Alle lijsten">
+            ☰
+          </button>
+        }
         right={
           <button onClick={() => navigate(`/lijst/${list.id}/instellingen`)} className="w-11 h-11 rounded-full text-xl active:bg-gray-100" aria-label="Instellingen">
             ⚙️
