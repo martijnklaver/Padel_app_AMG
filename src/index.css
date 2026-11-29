@@ -152,6 +152,7 @@
 }
 @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-26px); } }
 @keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pumpdown { 0% { transform: translateY(0); } 45% { transform: translateY(16px); } 100% { transform: translateY(0); } }
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-8px) rotate(2deg); }

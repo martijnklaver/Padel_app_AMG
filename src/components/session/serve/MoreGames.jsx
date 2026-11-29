@@ -647,119 +647,6 @@ export function MarbleGame({ candidates, onResult }) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// 🎈 Ballonnen — vier ballonnen met foto's. Pijltjes laten ze één voor één
-// knallen. De laatste ballon serveert.
-// ════════════════════════════════════════════════════════════════════════════
-export function BalloonGame({ candidates, onResult }) {
-  const [popped, setPopped] = useState({})
-  const [dart, setDart] = useState(null) // {to: idx, flying}
-  const [winner, setWinner] = useState(null)
-  const { begin } = useGameGuard()
-
-  useEffect(() => {
-    const stale = begin()
-    ;(async () => {
-      const w = luckyPick(candidates)
-      const losers = shuffle(candidates.filter((c) => c.id !== w.id))
-      await sleep(900)
-      for (const l of losers) {
-        if (stale()) return
-        const idx = candidates.findIndex((c) => c.id === l.id)
-        setDart({ to: idx, flying: false })
-        await sleep(30)
-        setDart({ to: idx, flying: true })
-        beep(1400, 60, 'triangle', 0.05)
-        await sleep(450)
-        if (stale()) return
-        boom()
-        setPopped((p) => ({ ...p, [l.id]: true }))
-        setDart(null)
-        await sleep(550)
-      }
-      setWinner(w)
-      await sleep(900)
-      if (!stale()) onResult(w)
-    })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return (
-    <div className="flex flex-col items-center gap-3 w-full">
-      <p className="text-xl font-extrabold h-7">{winner ? `🎈 ${winner.name}!` : 'Pas op voor de pijltjes…'}</p>
-      <div className="relative w-full max-w-sm h-[420px]">
-        <div className="grid grid-cols-2 gap-y-6 h-full">
-          {candidates.map((c, i) => {
-            const gone = popped[c.id]
-            const isWin = winner?.id === c.id
-            return (
-              <div key={c.id} className="flex flex-col items-center justify-start pt-2">
-                <div
-                  className="relative flex flex-col items-center"
-                  style={{
-                    animation: gone ? 'none' : `bob ${1.6 + i * 0.2}s ease-in-out infinite`,
-                    transform: isWin ? 'scale(1.15)' : 'none',
-                    transition: 'transform .4s',
-                  }}
-                >
-                  {gone ? (
-                    <div className="h-[118px] w-[92px] flex items-center justify-center">
-                      <span className="text-5xl" style={{ animation: 'dust 0.8s ease-out forwards' }}>💥</span>
-                    </div>
-                  ) : (
-                    <div
-                      className="relative w-[92px] h-[110px] flex items-center justify-center"
-                      style={{
-                        borderRadius: '50% 50% 48% 48% / 55% 55% 45% 45%',
-                        background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.55), ${isWin ? '#EF7D2D' : COLORS[i % COLORS.length]} 45%)`,
-                        boxShadow: '0 8px 18px rgba(0,0,0,.35)',
-                      }}
-                    >
-                      <div className="rounded-full ring-2 ring-white/80">
-                        <PlayerAvatar player={c} size={46} />
-                      </div>
-                      <div
-                        className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0"
-                        style={{ borderLeft: '7px solid transparent', borderRight: '7px solid transparent', borderTop: `9px solid ${isWin ? '#EF7D2D' : COLORS[i % COLORS.length]}` }}
-                      />
-                    </div>
-                  )}
-                  {/* touwtje (of gevallen foto) */}
-                  {gone ? (
-                    <div style={{ transform: 'translateY(40px) rotate(25deg)', opacity: 0.6 }}>
-                      <PlayerAvatar player={c} size={30} />
-                    </div>
-                  ) : (
-                    <svg width="20" height="60" className="-mt-0.5">
-                      <path d="M10 0 Q 2 15 10 30 T 10 60" stroke="#e5e7eb" strokeWidth="1.5" fill="none" />
-                    </svg>
-                  )}
-                </div>
-                <span className={`text-sm font-bold mt-1 ${gone ? 'line-through text-white/40' : ''}`}>{c.name}</span>
-              </div>
-            )
-          })}
-        </div>
-        {/* pijltje vliegt van onder naar de ballon */}
-        {dart && (
-          <div
-            className="absolute text-3xl"
-            style={{
-              left: dart.flying ? `${(dart.to % 2) * 50 + 25}%` : '50%',
-              top: dart.flying ? `${Math.floor(dart.to / 2) * 50 + 14}%` : '105%',
-              transform: 'translate(-50%, -50%) rotate(-45deg)',
-              transition: dart.flying ? 'left .42s ease-in, top .42s ease-in' : 'none',
-              zIndex: 10,
-            }}
-          >
-            🗡️
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ════════════════════════════════════════════════════════════════════════════
 // 🧺 Ballen rapen — een ballenmand vol padelballen; vier ballen hebben een naam.
 // Een hand zweeft boven de mand, twijfelt boven een paar ballen (en duikt soms
 // al half), grijpt dan met open hand de echte bal en trekt hem eruit.
@@ -776,21 +663,27 @@ const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 // Route van de hand: [x, y, duur in ms vanaf het vorige punt, vorm]
 function handRoute(slots, target) {
   const route = [[50, 8, 0, 'hover']]
-  // elke keer anders: soms meteen raak, soms één of twee keer twijfelen,
-  // en per twijfel soms een halve duik naar de verkeerde bal
+  // eerst rustig boven de mand zoeken
+  route.push([50 + (Math.random() - 0.5) * 40, 14, 800 + Math.random() * 500, 'hover'])
+  // elke keer anders: één tot vier keer twijfelen (soms ook terug naar een
+  // bal waar hij al was), per twijfel soms een halve duik naar de verkeerde bal
   const r = Math.random()
-  const nDecoys = r < 0.25 ? 0 : r < 0.65 ? 1 : 2
-  const decoys = shuffle(slots.map((_, i) => i).filter((i) => i !== target)).slice(0, nDecoys)
+  const nDecoys = r < 0.15 ? 1 : r < 0.5 ? 2 : r < 0.85 ? 3 : 4
+  const others = slots.map((_, i) => i).filter((i) => i !== target)
+  const decoys = []
+  for (let k = 0; k < nDecoys && others.length; k++) {
+    const options = others.filter((i) => i !== decoys[decoys.length - 1])
+    decoys.push(pick(options.length ? options : others))
+  }
   decoys.forEach((d) => {
     const s = slots[d]
-    route.push([s.x, 22, 520 + Math.random() * 200, 'hover']) // erheen zweven
-    if (Math.random() < 0.5) route.push([s.x, s.y - 24, 330, 'open'], [s.x, 24, 300, 'hover']) // halve duik en terug
-    else route.push([s.x + (Math.random() < 0.5 ? -3 : 3), 20, 380 + Math.random() * 200, 'hover']) // even stilhangen
+    route.push([s.x, 22, 600 + Math.random() * 300, 'hover']) // erheen zweven
+    if (Math.random() < 0.5) route.push([s.x, s.y - 24, 380, 'open'], [s.x, s.y - 24, 150 + Math.random() * 250, 'open'], [s.x, 24, 340, 'hover']) // halve duik, even twijfelen, terug
+    else route.push([s.x + (Math.random() < 0.5 ? -3 : 3), 20, 500 + Math.random() * 400, 'hover']) // even stilhangen
   })
-  // zonder twijfel eerst even rustig boven de mand zweven
-  if (!nDecoys) route.push([50 + (Math.random() - 0.5) * 30, 16, 700, 'hover'])
   const t = slots[target]
-  route.push([t.x, 20, 600, 'hover']) // naar de echte bal
+  route.push([t.x, 20, 650, 'hover']) // naar de echte bal
+  route.push([t.x - 2, 19, 300 + Math.random() * 400, 'hover']) // laatste twijfel…
   route.push([t.x, t.y - 22, 260, 'open']) // open hand, iets boven de bal…
   route.push([t.x, t.y - 11, 220, 'open']) // …en erop
   route.push([t.x, t.y - 11, 160, 'grab']) // knijpen
@@ -1292,158 +1185,6 @@ export function VolcanoGame({ candidates, onResult }) {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// 🎁 Cadeautjes — om de beurt een cadeau kiezen. Daarna gaan ze één voor één
-// open (allemaal troep), als laatste het cadeau met het gouden racket.
-// ════════════════════════════════════════════════════════════════════════════
-const DUDS = ['🧦', '🍅', '🐟', '🧻', '🪨', '🥾', '🦴', '🗑️']
-const WRAP = ['#dc2626', '#2563eb', '#16a34a', '#9333ea']
-const REVEAL_MS = 5000 // hele uitpak-animatie
-
-// Gouden padelracket (svg)
-function GoldRacket({ size = 64 }) {
-  const holes = []
-  for (let row = -2; row <= 2; row++) {
-    for (let col = -2; col <= 2; col++) {
-      const x = 50 + col * 9 + (row % 2 ? 4.5 : 0)
-      const y = 38 + row * 10
-      if (((x - 50) / 22) ** 2 + ((y - 38) / 27) ** 2 <= 1) holes.push([x, y])
-    }
-  }
-  return (
-    <svg width={size} height={size * 1.35} viewBox="0 0 100 135" style={{ filter: 'drop-shadow(0 0 10px rgba(253,224,71,.9))' }}>
-      <defs>
-        <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fef08a" />
-          <stop offset=".5" stopColor="#eab308" />
-          <stop offset="1" stopColor="#a16207" />
-        </linearGradient>
-      </defs>
-      <path d="M 28 62 L 44 92 L 56 92 L 72 62 L 60 68 L 50 82 L 40 68 Z" fill="url(#goldGrad)" stroke="#713f12" strokeWidth="2" strokeLinejoin="round" />
-      <ellipse cx="50" cy="38" rx="32" ry="37" fill="url(#goldGrad)" stroke="#713f12" strokeWidth="3" />
-      {holes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.4" fill="#854d0e" />)}
-      <rect x="43" y="90" width="14" height="42" rx="5" fill="#a16207" stroke="#713f12" strokeWidth="2" />
-      {[100, 110, 120].map((y) => <line key={y} x1="44" y1={y} x2="56" y2={y + 4} stroke="#713f12" strokeWidth="2" />)}
-    </svg>
-  )
-}
-
-export function PresentGame({ candidates, onResult }) {
-  const [order] = useState(() => shuffle(candidates))
-  const [owners, setOwners] = useState({}) // giftIdx -> player
-  const [opened, setOpened] = useState([]) // giftIdx's die al open zijn, in volgorde
-  const [revealing, setRevealing] = useState(false)
-  const [goldIdx, setGoldIdx] = useState(null) // pas bekend bij het uitpakken
-  const [duds] = useState(() => shuffle(DUDS))
-  const { begin } = useGameGuard()
-
-  const turn = order.find((c) => !Object.values(owners).some((o) => o.id === c.id))
-  const done = opened.includes(goldIdx)
-  const lastDud = opened.length > 0 && !done ? opened[opened.length - 1] : null
-
-  const choose = async (idx) => {
-    if (revealing || owners[idx] || !turn) return
-    primeAudio()
-    beep(700, 70)
-    const next = { ...owners, [idx]: turn }
-    setOwners(next)
-    if (Object.keys(next).length !== candidates.length) return
-
-    // Uitpakken: eerst alle troep in willekeurige volgorde, het gouden racket als laatste
-    const stale = begin()
-    const lucky = luckyPick(Object.values(next))
-    const gi = Number(Object.keys(next).find((k) => next[k].id === lucky.id))
-    setGoldIdx(gi)
-    setRevealing(true)
-    const seq = [...shuffle(candidates.map((_, i) => i).filter((i) => i !== gi)), gi]
-    const step = (REVEAL_MS - 600) / seq.length
-    await sleep(400)
-    for (let k = 0; k < seq.length; k++) {
-      const isGold = seq[k] === gi
-      // laatste cadeau: iets langer spanning (de doos trilt dan)
-      await sleep(isGold ? step * 0.9 : step * 0.6)
-      if (stale()) return
-      setOpened((o) => [...o, seq[k]])
-      if (isGold) beep(1047, 260, 'square', 0.09)
-      else beep(220 - k * 30, 160, 'sawtooth', 0.06)
-      if (!isGold) await sleep(step * 0.4)
-    }
-    await sleep(200)
-    if (!stale()) onResult(next[gi])
-  }
-
-  const ownerName = (idx) => owners[idx]?.name
-  const headline = !revealing
-    ? turn ? `${turn.name}, kies een cadeautje!` : ''
-    : done
-    ? `🏆 ${ownerName(goldIdx)} heeft het gouden racket!`
-    : lastDud !== null
-    ? `${ownerName(lastDud)}: ${duds[lastDud]} troep!`
-    : 'Uitpakken…'
-  const lastOneLeft = revealing && !done && opened.length === candidates.length - 1
-
-  return (
-    <div className="flex flex-col items-center gap-5 w-full">
-      <p className="text-xl font-extrabold min-h-7 text-center">{headline}</p>
-      <div className="grid grid-cols-2 gap-5 w-full max-w-xs">
-        {candidates.map((_, idx) => {
-          const owner = owners[idx]
-          const isGold = idx === goldIdx
-          const open = opened.includes(idx)
-          return (
-            <button key={idx} onClick={() => choose(idx)} className="relative aspect-square">
-              {/* inhoud */}
-              <div
-                className="absolute inset-0 flex flex-col items-center justify-center"
-                style={{
-                  opacity: open ? (isGold || !done ? 1 : 0.45) : 0,
-                  transform: open ? (isGold ? 'translateY(-14px) scale(1.15)' : 'translateY(-6px)') : 'scale(.5)',
-                  transition: 'all .45s .15s',
-                  zIndex: 2,
-                }}
-              >
-                {isGold ? <GoldRacket size={58} /> : <span className="text-6xl">{duds[idx]}</span>}
-              </div>
-              {/* doos */}
-              <div
-                className="absolute inset-x-2 bottom-2 top-8 rounded-xl"
-                style={{
-                  background: WRAP[idx % WRAP.length],
-                  opacity: open ? 0.25 : 1,
-                  transition: 'opacity .45s',
-                  boxShadow: owner ? `0 0 0 4px ${COLORS[candidates.findIndex((c) => c.id === owner.id) % COLORS.length]}` : 'none',
-                  animation: lastOneLeft && isGold ? 'quake .25s infinite' : 'none',
-                }}
-              >
-                <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-3 bg-yellow-300" />
-              </div>
-              {/* deksel */}
-              <div
-                className="absolute inset-x-0 top-4 h-6 rounded-lg"
-                style={{
-                  background: WRAP[idx % WRAP.length],
-                  filter: 'brightness(1.15)',
-                  transform: open ? 'translateY(-70px) rotate(-35deg)' : 'none',
-                  opacity: open ? 0 : 1,
-                  transition: 'transform .45s, opacity .45s .25s',
-                }}
-              >
-                <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-3 bg-yellow-300" />
-                <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-2xl">🎀</span>
-              </div>
-              {owner && (
-                <span className={`absolute -bottom-5 left-0 right-0 text-center text-sm font-bold ${open && !isGold ? 'line-through opacity-50' : ''}`}>
-                  {owner.name}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-// ════════════════════════════════════════════════════════════════════════════
 // 🔝 Bandeja — in ieders vak komt dezelfde lob omhoog. Tik precies op het
 // hoogste punt om hem weg te slaan. Wie het dichtst bij het hoogste punt tikt,
 // serveert. Niet getikt voor de bal landt = gemist.
@@ -1587,6 +1328,7 @@ export function PumpGame({ candidates, onResult }) {
   const [running, setRunning] = useState(false)
   const [size, setSize] = useState({}) // id -> 0..100: opgebouwde druk
   const [popped, setPopped] = useState({}) // id -> true
+  const [strokes, setStrokes] = useState({}) // id -> aantal pompslagen (voor het pompje)
   const [left, setLeft] = useState(PUMP_MS)
   const [winner, setWinner] = useState(null)
   const sizeRef = useRef({})
@@ -1647,6 +1389,7 @@ export function PumpGame({ candidates, onResult }) {
 
   const pump = (p) => {
     if (!runningRef.current || poppedRef.current[p.id]) return
+    setStrokes((st) => ({ ...st, [p.id]: (st[p.id] || 0) + 1 }))
     const prev = sizeRef.current[p.id] || 0
     const next = Math.min(100, prev + 3 + Math.random() * 2.5)
     if (next >= limitRef.current[p.id]) {
@@ -1709,6 +1452,23 @@ export function PumpGame({ candidates, onResult }) {
                       Array.from({ length: TUBE_BALLS }).map((_, k) => (
                         <PadelBall key={k} size={23} style={{ marginBottom: 1 }} />
                       ))}
+                  </div>
+                  {/* pompje links van de koker: de hendel gaat bij elke tik omlaag */}
+                  <div className="absolute bottom-0" style={{ left: -46, width: 30, height: TUBE_BALLS * 24 + 18 }}>
+                    <div
+                      key={strokes[p.id] || 0}
+                      className="absolute inset-x-0 top-0 flex flex-col items-center"
+                      style={{ animation: strokes[p.id] ? 'pumpdown .22s ease-out' : 'none' }}
+                    >
+                      <div className="w-7 h-2 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />
+                      <div className="w-[3px] h-12 bg-slate-300" />
+                    </div>
+                    <div className="absolute left-[9px] bottom-1.5 w-3 rounded-t-sm" style={{ height: TUBE_BALLS * 24 - 40, background: 'linear-gradient(90deg,#64748b,#cbd5e1,#64748b)' }} />
+                    <div className="absolute inset-x-0 bottom-0 h-1.5 rounded-sm bg-slate-500" />
+                    {/* slang naar de onderkant van de koker */}
+                    <svg className="absolute overflow-visible" style={{ left: 15, bottom: 0 }} width="1" height="1">
+                      <path d="M 0 -4 Q 14 10 31 -6" fill="none" stroke="#94a3b8" strokeWidth="3" strokeLinecap="round" />
+                    </svg>
                   </div>
                   {/* drukmeter naast de koker */}
                   <div className="absolute -right-4 bottom-0 w-2 rounded-full bg-white/15 overflow-hidden" style={{ height: TUBE_BALLS * 24 + 6 }}>

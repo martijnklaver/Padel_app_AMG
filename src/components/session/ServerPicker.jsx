@@ -5,13 +5,12 @@ import { COLORS, pick, primeAudio, announce, fanfare, beep, sleep, useGameGuard,
 import { ReactionGame, StopwatchGame, TapSprintGame } from './serve/SkillGames'
 import { BombGame, SnailRace, QuakeGame } from './serve/WatchGames'
 import { CardGame, SlotGame, SuitGame } from './serve/LuckGames'
-import { TargetGame, BarGame, MarbleGame, BalloonGame, BallPickGame, VolcanoGame, PresentGame, BandejaGame, PumpGame, WallBallGame } from './serve/MoreGames'
+import { TargetGame, BarGame, MarbleGame, BallPickGame, VolcanoGame, BandejaGame, PumpGame, WallBallGame } from './serve/MoreGames'
 
 // Alle manieren om de serveerder te kiezen. Serveren is een beloning:
 // bij skill-games wint de beste, bij de rest het geluk.
 const METHODS = [
   { id: 'wheel', icon: '🎡', label: 'Terug naar De Koning', desc: 'Het rad draait, de tennisbal wijst de serveerder aan.' },
-  { id: 'twister', icon: '🌀', label: 'Racket Spin', desc: 'Het padelracket draait. Waar de kop naar wijst, die serveert.' },
   { id: 'finger', icon: '☝️', label: 'Vingerkiezer', desc: 'Iedereen een vinger op het scherm en niet loslaten.' },
   { id: 'reaction', icon: '⚡', label: 'Reactietest', desc: 'Tik op je vak zodra het groen wordt. De snelste serveert!' },
   { id: 'stopwatch', icon: '⏱️', label: 'Stop op 5,00', desc: 'Stop je eigen stopwatch zo dicht mogelijk bij 5 seconden.' },
@@ -26,10 +25,8 @@ const METHODS = [
   { id: 'bar', icon: '📏', label: 'Raak de lijn' },
   { id: 'marble', icon: '🔵', label: 'Knikkerbaan' },
   { id: 'pump', icon: '🥫', label: 'Ballen in de koker' },
-  { id: 'balloons', icon: '🎈', label: 'Ballonnen' },
   { id: 'pickup', icon: '🧺', label: 'Ballen rapen' },
   { id: 'volcano', icon: '🌋', label: 'Vulkaan' },
-  { id: 'presents', icon: '🎁', label: 'Cadeautjes' },
   { id: 'bandeja', icon: '🔝', label: 'Bandeja' },
   { id: 'wallball', icon: '🧱', label: 'Muurballen', ownCourt: true },
 ]
@@ -42,137 +39,6 @@ const SPIN_MS = 4000
 function point(cx, cy, r, deg) {
   const a = (deg * Math.PI) / 180
   return [cx + r * Math.sin(a), cy - r * Math.cos(a)]
-}
-
-// Padelracket, kop naar boven, draaipunt in (c, c)
-function PadelRacket({ c }) {
-  const headY = c - 62
-  const holes = []
-  for (let row = -3; row <= 3; row++) {
-    for (let col = -3; col <= 3; col++) {
-      const x = c + col * 9 + (row % 2 ? 4.5 : 0)
-      const y = headY + row * 10
-      // alleen gaatjes binnen de ovale kop
-      if (((x - c) / 27) ** 2 + ((y - headY) / 34) ** 2 <= 1) holes.push([x, y])
-    }
-  }
-  return (
-    <g style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.5))' }}>
-      {/* hals: twee armen met de typische open driehoek */}
-      <path
-        d={`M ${c - 26} ${c - 34} L ${c - 7} ${c + 4} L ${c + 7} ${c + 4} L ${c + 26} ${c - 34} L ${c + 12} ${c - 26} L ${c} ${c - 8} L ${c - 12} ${c - 26} Z`}
-        fill="#111827"
-        stroke="#f9fafb"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      {/* kop */}
-      <ellipse cx={c} cy={headY} rx="38" ry="46" fill="#111827" stroke="#f9fafb" strokeWidth="4" />
-      <ellipse cx={c} cy={headY} rx="31" ry="39" fill="#EF7D2D" />
-      {holes.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="2.6" fill="#7c2d12" />
-      ))}
-      {/* tip-markering zodat duidelijk is waar het racket naar wijst */}
-      <path d={`M ${c - 9} ${headY - 50} L ${c} ${headY - 64} L ${c + 9} ${headY - 50} Z`} fill="#fff" />
-      {/* handvat met grip */}
-      <rect x={c - 8} y={c + 2} width="16" height="62" rx="6" fill="#1f2937" stroke="#f9fafb" strokeWidth="2" />
-      {[14, 24, 34, 44, 54].map((dy) => (
-        <line key={dy} x1={c - 7} y1={c + dy} x2={c + 7} y2={c + dy + 5} stroke="#4b5563" strokeWidth="2" />
-      ))}
-      <circle cx={c} cy={c} r="4" fill="#f9fafb" />
-    </g>
-  )
-}
-
-function Twister({ candidates, onResult }) {
-  const [rotation, setRotation] = useState(0)
-  const [spinning, setSpinning] = useState(false)
-  const [winnerIdx, setWinnerIdx] = useState(null)
-  const timer = useRef(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const n = candidates.length
-  const seg = 360 / n
-  const size = 320
-  const c = size / 2
-  const r = c - 6
-
-  const spin = () => {
-    primeAudio()
-    setWinnerIdx(null)
-    const w = luckyIndex(candidates)
-    // Het racket wijst bij rotatie 0 naar boven (vak 0 begint daar). Draai zo
-    // dat de kop eindigt op een willekeurig punt binnen het winnende vak.
-    const target = w * seg + seg / 2 + (Math.random() - 0.5) * seg * 0.7
-    const current = ((rotation % 360) + 360) % 360
-    const delta = (target - current + 360) % 360
-    setRotation(rotation + 360 * 5 + delta)
-    setSpinning(true)
-    timer.current = setTimeout(() => {
-      setSpinning(false)
-      setWinnerIdx(w)
-      onResult(candidates[w], 'Het racket heeft gesproken!')
-    }, SPIN_MS + 150)
-  }
-
-  useEffect(() => {
-    spin()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return (
-    <div className="flex flex-col items-center gap-6">
-      <div className="relative" style={{ width: size, height: size }}>
-        {/* stilstaand rad met namen rechtop */}
-        <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="absolute inset-0">
-          {candidates.map((p, i) => {
-            const [x1, y1] = point(c, c, r, i * seg)
-            const [x2, y2] = point(c, c, r, (i + 1) * seg)
-            const mid = i * seg + seg / 2
-            const [lx, ly] = point(c, c, r * 0.8, mid)
-            const isWinner = winnerIdx === i
-            return (
-              <g key={p.id} opacity={winnerIdx !== null && !isWinner ? 0.35 : 1}>
-                <path
-                  d={`M ${c} ${c} L ${x1} ${y1} A ${r} ${r} 0 ${seg > 180 ? 1 : 0} 1 ${x2} ${y2} Z`}
-                  fill={isWinner ? '#EF7D2D' : COLORS[i % COLORS.length]}
-                  stroke="#111827"
-                  strokeWidth="3"
-                />
-                <text
-                  x={lx}
-                  y={ly}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fill="#fff"
-                  fontSize="17"
-                  fontWeight="800"
-                  style={{ paintOrder: 'stroke', stroke: 'rgba(0,0,0,.35)', strokeWidth: 3 }}
-                >
-                  {p.name}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
-        {/* draaiend racket */}
-        <svg
-          viewBox={`0 0 ${size} ${size}`}
-          width={size}
-          height={size}
-          className="absolute inset-0"
-          style={{
-            transformOrigin: '50% 50%',
-            transform: `rotate(${rotation}deg)`,
-            transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(0.15, 0.7, 0.1, 1)` : 'none',
-          }}
-        >
-          <PadelRacket c={c} />
-        </svg>
-      </div>
-      <p className="text-white/60 text-sm h-5">{spinning ? 'Het racket draait…' : ''}</p>
-    </div>
-  )
 }
 
 // ─── Rad van fortuin ─────────────────────────────────────────────────────────
@@ -600,7 +466,6 @@ function MatchUp({ candidates, nicknames, label }) {
 // ─── Hoofdcomponent ─────────────────────────────────────────────────────────
 const GAMES = {
   wheel: Wheel,
-  twister: Twister,
   finger: FingerPick,
   reaction: ReactionGame,
   stopwatch: StopwatchGame,
@@ -615,10 +480,8 @@ const GAMES = {
   bar: BarGame,
   marble: MarbleGame,
   pump: PumpGame,
-  balloons: BalloonGame,
   pickup: BallPickGame,
   volcano: VolcanoGame,
-  presents: PresentGame,
   bandeja: BandejaGame,
   wallball: WallBallGame,
 }
