@@ -88,7 +88,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
   const [scoreMode, setScoreMode] = useState('points')
   const [serveMode, setServeModeState] = useState('games')
   const [setsFormat, setSetsFormat] = useState(3)
-  const [pointsPerMatch, setPointsPerMatch] = useState(16)
+  const [pointsPerMatch, setPointsPerMatch] = useState('16') // tekst, zodat het veld even leeg mag
   const [totalMatches, setTotalMatches] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
@@ -188,7 +188,7 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
           location: location.trim(),
           player_ids: selectedIds,
           score_mode: scoreMode,
-          points_per_match: scoreMode === 'points' ? pointsPerMatch : null,
+          points_per_match: scoreMode === 'points' ? parseInt(pointsPerMatch) || 16 : null,
           sets_format: scoreMode === 'games_sets' ? setsFormat : null,
           total_matches: totalMatches,
           is_active: true,
@@ -446,7 +446,10 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
                     type="number" inputMode="numeric" pattern="[0-9]*"
                     min="1"
                     value={pointsPerMatch}
-                    onChange={(e) => setPointsPerMatch(parseInt(e.target.value) || 16)}
+                    // tijdens het typen mag het veld leeg zijn (anders sprong het
+                    // meteen terug naar 16 en kon je bv. geen 4 invullen)
+                    onChange={(e) => setPointsPerMatch(e.target.value.replace(/\D/g, ''))}
+                    onBlur={() => setPointsPerMatch((v) => (parseInt(v) > 0 ? String(parseInt(v)) : '16'))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                   />
                 </div>
@@ -467,11 +470,13 @@ export default function NewSessionModal({ players, onCreated, onClose, onPlayers
                     type="number" inputMode="numeric" pattern="[0-9]*"
                     min="1"
                     max={maxMatches}
-                    value={totalMatches}
+                    // leeg mag tijdens het typen (0 = leeg); bij verlaten terug naar 1
+                    value={totalMatches || ''}
                     onChange={(e) => {
-                      const v = Math.min(maxMatches, Math.max(1, parseInt(e.target.value) || 1))
-                      setTotalMatches(v)
+                      const n = parseInt(e.target.value)
+                      setTotalMatches(n > 0 ? Math.min(maxMatches, n) : 0)
                     }}
+                    onBlur={() => setTotalMatches((v) => (v > 0 ? v : 1))}
                     className="flex-1 min-w-0 text-center border border-gray-200 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                   />
                   <button
