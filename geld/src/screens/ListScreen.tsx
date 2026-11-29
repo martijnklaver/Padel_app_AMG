@@ -299,7 +299,7 @@ function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[
                 {name(payer)} moet betalen! <span aria-hidden>💸</span>
               </p>
               <p className="text-sm text-min font-semibold mt-0.5">
-                moet <Money cents={-(bal[payer] ?? 0)} /> betalen
+                Staat <Money cents={-(bal[payer] ?? 0)} /> in de min
               </p>
             </div>
             {canSpeak() && (
