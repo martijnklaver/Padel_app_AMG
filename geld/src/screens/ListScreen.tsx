@@ -11,7 +11,8 @@ import { Chip, Photo, TabBar } from '../ui/media'
 import { EMPTY_FILTER, isFiltering, matches, type TxFilter } from '../lib/filter'
 import InsightsTab from './InsightsTab'
 import { canSpeak, speak } from '../lib/speech'
-import { ZwerverAvatar } from '../ui/Zwerver'
+import { BankAvatar, ZwerverAvatar } from '../ui/Zwerver'
+import { ranks } from '../lib/ranks'
 import PhotosTab from './PhotosTab'
 import type { List, Settlement, Transaction } from '../lib/types'
 
@@ -276,6 +277,8 @@ function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[
   // van laag naar hoog: wie het meest moet betalen bovenaan (gelijk = volgorde in de lijst)
   const order = [...list.participant_ids].sort((a, b) => (bal[a] ?? 0) - (bal[b] ?? 0))
   const payer = (bal[order[0]] ?? 0) < 0 ? order[0] : null
+  const bank = (bal[order[order.length - 1]] ?? 0) > 0 ? order[order.length - 1] : null
+  const rank = ranks(order, bal)
   const line = payer ? `${name(payer)} betaalt de schade!` : null
 
   // bij het openen van dit tabblad één keer omroepen (alleen na een tik: browsers
@@ -290,28 +293,33 @@ function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[
 
   return (
     <>
+      {/* de Zwerver (laagste) naast de Big Spender (hoogste) */}
       {payer && (
-        <Card className="p-4 mb-4 border-min/30 bg-red-50">
-          <div className="flex items-center gap-3">
-            <ZwerverAvatar player={player(payer)} face={64} />
-            <div className="flex-1 min-w-0">
-              <p className="text-xl font-black leading-tight">
-                {name(payer)} moet betalen! <span aria-hidden>💸</span>
-              </p>
-              <p className="text-sm text-min font-semibold mt-0.5">
-                Staat <Money cents={-(bal[payer] ?? 0)} /> in de min
-              </p>
-            </div>
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <Card className="relative p-3 pt-4 border-min/30 bg-red-50 flex flex-col items-center text-center">
             {canSpeak() && (
-              <button onClick={() => speak(line!)} className="w-11 h-11 rounded-full bg-white border border-red-200 text-xl shrink-0 active:bg-red-100" aria-label={`Lees voor: ${line}`}>
+              <button onClick={() => speak(line!)} className="absolute top-1.5 right-1.5 w-11 h-11 rounded-full bg-white/80 border border-red-200 text-lg active:bg-red-100" aria-label={`Lees voor: ${line}`}>
                 🔊
               </button>
             )}
-          </div>
-        </Card>
+            <ZwerverAvatar player={player(payer)} face={56} />
+            <p className="text-lg font-black leading-tight mt-1">{name(payer)} moet betalen! <span aria-hidden>💸</span></p>
+            <p className="text-sm text-min font-semibold mt-0.5">
+              Staat <Money cents={-(bal[payer] ?? 0)} /> in de min
+            </p>
+          </Card>
+          {bank && (
+            <Card className="p-3 pt-4 border-plus/30 bg-green-50 flex flex-col items-center text-center">
+              <BankAvatar player={player(bank)} face={56} />
+              <p className="text-lg font-black leading-tight mt-1">{name(bank)} is de Big Spender <span aria-hidden>🎩</span></p>
+              <p className="text-sm text-plus font-semibold mt-0.5">
+                Staat <Money cents={bal[bank] ?? 0} /> in de plus
+              </p>
+            </Card>
+          )}
+        </div>
       )}
       <Card className="p-4">
-        <p className="text-xs text-gray-500 mb-3">Saldo sinds de laatste verrekening: wat iemand betaalde min zijn aandeel.</p>
         <div className="grid gap-3">
           {order.map((id) => {
             const v = bal[id] ?? 0
@@ -321,6 +329,9 @@ function BalancesTab({ list, txs, settlements }: { list: List; txs: Transaction[
                 <div className="flex items-center gap-2 mb-1">
                   <Avatar player={player(id)} size={24} />
                   <span className={`font-semibold ${me?.id === id ? 'underline decoration-primary decoration-2' : ''}`}>{player(id)?.name}</span>
+                  <span className="text-xs font-semibold text-gray-600 bg-gray-100 rounded-full px-2 py-0.5 whitespace-nowrap">
+                    <span aria-hidden>{rank[id].icon}</span> {rank[id].label}
+                  </span>
                   <Money cents={v} signed className="ml-auto font-bold" />
                 </div>
                 {/* staaf vanuit het midden: groen naar rechts, rood naar links */}

@@ -149,3 +149,29 @@ describe('startlijst', () => {
     expect(mostRecentList([L('a', '2026-01-01', true)], [], [])).toBeNull()
   })
 })
+
+import { ranks } from './ranks'
+
+describe('rangen bij wie moet er betalen', () => {
+  it('laagste is altijd de Zwerver, hoogste Big Spender, de rest naar diepte', () => {
+    const bal = { a: -900, b: -6000, c: -2500, d: 0, e: 1200, f: 8200 }
+    const order = Object.keys(bal).sort((x, y) => bal[x as keyof typeof bal] - bal[y as keyof typeof bal])
+    const r = ranks(order, bal)
+    expect(r.b.label).toBe('Zwerver') // laagste, ook al zou hij Bijstandsgeval zijn
+    expect(r.f.label).toBe('Big Spender')
+    expect(r.c.label).toBe('Krap bij kas')
+    expect(r.a.label).toBe('Netjes')
+    expect(r.d.label).toBe('Quitte')
+    expect(r.e.label).toBe('Spaarvarken')
+  })
+  it('ook bij weinig min is de laagste de Zwerver; bij iedereen quitte niemand', () => {
+    expect(ranks(['a', 'b'], { a: -300, b: 300 }).a.label).toBe('Zwerver')
+    const q = ranks(['a', 'b'], { a: 0, b: 0 })
+    expect(q.a.label).toBe('Quitte')
+    expect(q.b.label).toBe('Quitte')
+  })
+  it('Bijstandsgeval vanaf € 50 in de min (als je niet de laagste bent)', () => {
+    const r = ranks(['a', 'b', 'c'], { a: -9000, b: -5000, c: 14000 })
+    expect(r.b.label).toBe('Bijstandsgeval')
+  })
+})

@@ -1,5 +1,5 @@
-// De profielfoto van wie moet betalen, geplakt in het hoofd van een zwerver:
-// versleten muts met lapje, warrige haren en een slordige baard eromheen.
+// De profielfoto van wie moet betalen, geplakt in het hoofd van een zwerver
+// (versleten muts, warrige haren, slordige baard), en van de Big Spender (hoge hoed, monocle).
 import type { Player } from '../lib/types'
 import { Avatar } from './ui'
 
@@ -48,6 +48,38 @@ export function ZwerverAvatar({ player, face = 64 }: { player?: Player; face?: n
         <path d="M30 68 v14 M42 68 v14 M54 68 v14 M66 68 v14 M78 68 v14 M90 68 v14 M102 68 v14 M114 68 v14 M126 68 v14" stroke="#5a4229" strokeWidth="2" />
         <circle cx="80" cy="13" r="10" fill="#b08d5e" />
         <path d="M72 7 l-4 -4 M80 3 v-4 M88 7 l4 -4 M70 15 h-5 M90 15 h5" stroke="#8a6a45" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </div>
+  )
+}
+
+// De Big Spender: wie het meest terugkrijgt, met hoge hoed, monocle aan een kettinkje,
+// gekrulde snor en een strikje. Zelfde vak en gezichtscirkel als de zwerver.
+export function BankAvatar({ player, face = 64 }: { player?: Player; face?: number }) {
+  const scale = face / 100
+  return (
+    <div className="relative shrink-0" style={{ width: W * scale, height: H * scale }} role="img" aria-label={`${player?.name ?? 'Iemand'} als Big Spender`}>
+      <div className="absolute rounded-full overflow-hidden" style={{ left: 30 * scale, top: 45 * scale, width: 100 * scale, height: 100 * scale }}>
+        <Avatar player={player} size={100 * scale} />
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
+        {/* hoge hoed */}
+        <rect x="46" y="2" width="68" height="58" rx="5" fill="#1f2937" />
+        <rect x="46" y="42" width="68" height="11" fill="#b91c1c" />
+        <ellipse cx="80" cy="62" rx="58" ry="9" fill="#111827" />
+        <path d="M52 8 v30" stroke="#374151" strokeWidth="3" strokeLinecap="round" />
+        {/* monocle met kettinkje */}
+        <circle cx="99" cy="90" r="14" fill="#fef3c7" fillOpacity=".18" stroke="#ca8a04" strokeWidth="3.5" />
+        <path d="M111 98 C122 110 120 128 132 146" stroke="#ca8a04" strokeWidth="2" fill="none" strokeDasharray="3 2" />
+        {/* gekrulde snor */}
+        <path
+          d="M80 122 C74 116 64 116 58 122 C54 126 48 124 48 118 C46 128 58 132 66 127 C72 124 76 124 80 126
+             C84 124 88 124 94 127 C102 132 114 128 112 118 C112 124 106 126 102 122 C96 116 86 116 80 122 Z"
+          fill="#374151"
+        />
+        {/* strikje */}
+        <path d="M80 156 L62 146 L62 166 Z M80 156 L98 146 L98 166 Z" fill="#b91c1c" />
+        <circle cx="80" cy="156" r="5" fill="#7f1d1d" />
       </svg>
     </div>
   )
